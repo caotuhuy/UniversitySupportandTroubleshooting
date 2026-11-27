@@ -15,16 +15,17 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 14px;
+    padding: 6px 13px;
     border-radius: var(--radius-full);
     font-size: var(--text-sm);
-    font-weight: 600;
-    border: 1.5px solid var(--border-color);
+    font-weight: 500;
+    border: 1px solid var(--border-color);
     background: var(--bg-surface);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all var(--transition-fast);
     user-select: none;
+    box-shadow: var(--shadow-xs);
 }
 
 .filter-chip:hover {
@@ -37,7 +38,8 @@
     background: var(--brand-primary);
     color: #ffffff;
     border-color: var(--brand-primary);
-    box-shadow: 0 2px 8px rgba(30, 95, 168, 0.25);
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.24);
 }
 
 .filter-chip-count {
