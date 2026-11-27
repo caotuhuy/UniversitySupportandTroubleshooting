@@ -3,84 +3,98 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quản lý người dùng | EAUT SUPPORT</title>
+    <title>Quản lý người dùng — EAUT SUPPORT</title>
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
     <link rel="stylesheet" th:href="@{/css/requests.css}">
-    <link rel="stylesheet" th:href="@{/css/technician-requests.css}">
 </head>
 <body class="app-body">
-    <div th:replace="~{fragments/layout :: topbar('Quản lý người dùng', true)}"></div>
-    <div class="sidebar-overlay"></div>
     <div th:replace="~{fragments/layout :: sidebar}"></div>
 
-    <main class="app-main">
-        <div class="page-heading">
-            <div>
-                <p class="section-kicker">QUẢN TRỊ HỆ THỐNG</p>
-                <h1>Quản Lý Người Dùng</h1>
-                <p class="page-subtitle">Danh sách tài khoản sinh viên, kỹ thuật viên và quản trị viên trong hệ thống</p>
+    <div class="app-content">
+        <div th:replace="~{fragments/layout :: topbar('Quản lý người dùng', true)}"></div>
+
+        <main class="app-main">
+            <div class="page-header">
+                <div class="page-title-group">
+                    <div class="section-eyebrow">QUẢN TRỊ HỆ THỐNG</div>
+                    <h1 class="page-title">Quản Lý Người Dùng</h1>
+                    <p class="page-subtitle">Danh sách tài khoản sinh viên, kỹ thuật viên và quản trị viên trong hệ thống.</p>
+                </div>
+                <div class="header-tools">
+                    <button type="button" class="btn btn-primary" id="btnOpenCreateUserModal">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Thêm người dùng
+                    </button>
+                </div>
             </div>
-            <div class="header-tools">
-                <button type="button" class="primary-button" id="btnOpenCreateUserModal">＋ Thêm người dùng</button>
+
+            <div class="card" style="margin-bottom: var(--space-5);">
+                <div class="table-toolbar">
+                    <div class="table-toolbar-left">
+                        <div class="search-bar">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="userSearchInput" class="form-control" placeholder="Tìm theo tên đăng nhập, họ tên, email...">
+                        </div>
+                        <select id="userRoleFilter" class="filter-select">
+                            <option value="ALL">Tất cả vai trò</option>
+                            <option value="ROLE_STUDENT">Sinh viên</option>
+                            <option value="ROLE_TECHNICIAN">Kỹ thuật viên</option>
+                            <option value="ROLE_ADMIN">Quản trị viên</option>
+                        </select>
+                        <select id="userStatusFilter" class="filter-select">
+                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="ACTIVE">Đang hoạt động</option>
+                            <option value="LOCKED">Đã khóa</option>
+                        </select>
+                    </div>
+                </div>
             </div>
-        </div>
 
-        <div class="filter-search-wrapper" style="margin-bottom: 20px; display: flex; gap: 12px; flex-wrap: wrap;">
-            <input type="text" id="userSearchInput" class="form-control" placeholder="Tìm theo tên đăng nhập, họ tên, email..." style="max-width: 320px;">
-            <select id="userRoleFilter" class="form-control" style="max-width: 200px;">
-                <option value="ALL">Tất cả vai trò</option>
-                <option value="ROLE_STUDENT">Sinh viên</option>
-                <option value="ROLE_TECHNICIAN">Kỹ thuật viên</option>
-                <option value="ROLE_ADMIN">Quản trị viên</option>
-            </select>
-            <select id="userStatusFilter" class="form-control" style="max-width: 180px;">
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="ACTIVE">Đang hoạt động</option>
-                <option value="LOCKED">Đã khóa</option>
-            </select>
-        </div>
+            <div id="userAlert" class="tech-alert" style="display: none;"></div>
 
-        <div id="userAlert" class="tech-alert" style="display: none;"></div>
-
-        <!-- Loading -->
-        <div id="userLoading" class="panel loading-state">
-            <div class="loading-spinner"></div>
-            <p>Đang tải danh sách người dùng...</p>
-        </div>
-
-        <!-- Empty -->
-        <div id="userEmpty" class="panel empty-state" hidden>
-            <p class="empty-icon">👤</p>
-            <h3>Không tìm thấy người dùng</h3>
-            <p>Không có tài khoản nào phù hợp với bộ lọc tìm kiếm.</p>
-        </div>
-
-        <!-- Users Table -->
-        <div id="userContent" class="panel table-panel" hidden>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Tên đăng nhập</th>
-                            <th>Họ và tên</th>
-                            <th>Email</th>
-                            <th>Số điện thoại</th>
-                            <th>Mã SV / CB</th>
-                            <th>Vai trò</th>
-                            <th>Trạng thái</th>
-                            <th>Hành động</th>
-                        </tr>
-                    </thead>
-                    <tbody id="userTableBody">
-                        <!-- Dynamic items -->
-                    </tbody>
-                </table>
+            <!-- Loading -->
+            <div id="userLoading" class="panel loading-state">
+                <div class="loading-spinner"></div>
+                <p>Đang tải danh sách người dùng...</p>
             </div>
-        </div>
-    </main>
+
+            <!-- Empty -->
+            <div id="userEmpty" class="panel empty-state" hidden>
+                <div class="empty-state-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </div>
+                <div class="empty-state-title">Không tìm thấy người dùng</div>
+                <div class="empty-state-desc">Không có tài khoản nào phù hợp với bộ lọc tìm kiếm.</div>
+            </div>
+
+            <!-- Users Table -->
+            <div id="userContent" class="panel table-panel" hidden>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Tên đăng nhập</th>
+                                <th>Họ và tên</th>
+                                <th>Email</th>
+                                <th>Số điện thoại</th>
+                                <th>Mã SV / CB</th>
+                                <th>Vai trò</th>
+                                <th>Trạng thái</th>
+                                <th class="col-actions">Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody">
+                            <!-- Dynamic items -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+
+        <div th:replace="~{fragments/layout :: footer}"></div>
+    </div>
 
     <!-- Modal Thêm / Sửa người dùng -->
     <div class="modal-backdrop" id="userModal" hidden>
@@ -88,47 +102,47 @@
             <h3 class="modal-title" id="userModalTitle">Thêm người dùng mới</h3>
             <form id="userForm">
                 <input type="hidden" id="userIdInput">
-                <div class="form-group" style="margin-top: 12px;">
-                    <label for="inputUsername">Tên đăng nhập <span class="required">*</span></label>
+                <div class="form-group" style="margin-top: 14px;">
+                    <label class="form-label" for="inputUsername">Tên đăng nhập <span class="required">*</span></label>
                     <input type="text" id="inputUsername" class="form-control" required>
                 </div>
-                <div class="form-group" id="passwordGroup" style="margin-top: 12px;">
-                    <label for="inputPassword">Mật khẩu <span id="pwdRequiredSpan" class="required">*</span></label>
+                <div class="form-group" id="passwordGroup" style="margin-top: 14px;">
+                    <label class="form-label" for="inputPassword">Mật khẩu <span id="pwdRequiredSpan" class="required">*</span></label>
                     <input type="password" id="inputPassword" class="form-control" placeholder="Mặc định: 123456 (để trống nếu không đổi)">
                 </div>
-                <div class="form-group" style="margin-top: 12px;">
-                    <label for="inputFullName">Họ và tên <span class="required">*</span></label>
+                <div class="form-group" style="margin-top: 14px;">
+                    <label class="form-label" for="inputFullName">Họ và tên <span class="required">*</span></label>
                     <input type="text" id="inputFullName" class="form-control" required>
                 </div>
-                <div class="form-group" style="margin-top: 12px;">
-                    <label for="inputEmail">Email <span class="required">*</span></label>
+                <div class="form-group" style="margin-top: 14px;">
+                    <label class="form-label" for="inputEmail">Email <span class="required">*</span></label>
                     <input type="email" id="inputEmail" class="form-control" required>
                 </div>
-                <div class="form-group" style="margin-top: 12px;">
-                    <label for="inputPhone">Số điện thoại</label>
+                <div class="form-group" style="margin-top: 14px;">
+                    <label class="form-label" for="inputPhone">Số điện thoại</label>
                     <input type="text" id="inputPhone" class="form-control" placeholder="09xxxxxxx">
                 </div>
-                <div class="form-group" style="margin-top: 12px;">
-                    <label for="inputStudentCode">Mã sinh viên / Mã nhân viên</label>
+                <div class="form-group" style="margin-top: 14px;">
+                    <label class="form-label" for="inputStudentCode">Mã sinh viên / Mã nhân viên</label>
                     <input type="text" id="inputStudentCode" class="form-control" placeholder="SV2024... hoặc CB01...">
                 </div>
-                <div class="form-group" style="margin-top: 12px;">
+                <div class="form-group" style="margin-top: 14px;">
                     <label class="form-label">Vai trò (Role) <span class="required">*</span></label>
-                    <div style="display: flex; gap: 14px; margin-top: 6px;">
-                        <label><input type="checkbox" name="roleCheckbox" value="1"> Sinh viên</label>
-                        <label><input type="checkbox" name="roleCheckbox" value="2"> Kỹ thuật viên</label>
-                        <label><input type="checkbox" name="roleCheckbox" value="3"> Quản trị viên</label>
+                    <div style="display: flex; gap: 14px; margin-top: 6px; align-items: center;">
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); cursor: pointer;"><input type="checkbox" name="roleCheckbox" value="1"> Sinh viên</label>
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); cursor: pointer;"><input type="checkbox" name="roleCheckbox" value="2"> Kỹ thuật viên</label>
+                        <label style="display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); cursor: pointer;"><input type="checkbox" name="roleCheckbox" value="3"> Quản trị viên</label>
                     </div>
                 </div>
                 <div class="modal-actions" style="margin-top: 20px;">
-                    <button type="button" class="secondary-button" id="btnUserModalClose">Hủy</button>
-                    <button type="submit" class="primary-button" id="btnUserModalSubmit">Lưu người dùng</button>
+                    <button type="button" class="btn btn-secondary" id="btnUserModalClose">Hủy</button>
+                    <button type="submit" class="btn btn-primary" id="btnUserModalSubmit">Lưu người dùng</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <div th:replace="~{fragments/layout :: footer}"></div>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
     <div th:replace="~{fragments/layout :: toasts}"></div>
     <div th:replace="~{fragments/layout :: page-scripts}"></div>
 
