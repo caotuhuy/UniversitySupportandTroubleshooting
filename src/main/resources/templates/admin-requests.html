@@ -8,10 +8,8 @@
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/admin-requests.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body class="app-body">
-<div class="app-body">
     <div th:replace="~{fragments/layout :: sidebar}"></div>
     <div class="app-content">
         <div th:replace="~{fragments/layout :: topbar('Tiếp nhận &amp; Điều phối yêu cầu', true)}"></div>
@@ -192,7 +190,6 @@
         </main>
         <div th:replace="~{fragments/layout :: footer}"></div>
     </div>
-</div>
 
 <!-- Modal: Phân công / Tái phân công KTV -->
 <div class="modal-backdrop" id="assignModal" hidden>
