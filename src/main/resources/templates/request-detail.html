@@ -8,10 +8,8 @@
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/request-detail.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body class="app-body">
-<div class="app-body">
     <div th:replace="~{fragments/layout :: sidebar}"></div>
     <div class="app-content">
         <div th:replace="~{fragments/layout :: topbar('Chi tiết yêu cầu', true)}"></div>
@@ -287,7 +285,6 @@
         </main>
         <div th:replace="~{fragments/layout :: footer}"></div>
     </div>
-</div>
 
 <!-- Modal: Hủy yêu cầu -->
 <div class="modal-backdrop" id="cancelModalBackdrop" hidden>
