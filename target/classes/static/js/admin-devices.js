@@ -93,10 +93,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const tdStatus = document.createElement('td');
             const sBadge = document.createElement('span');
             let sClass = 'status-completed';
-            let sText = 'Hoạt động';
-            if (d.status === 'MAINTENANCE') { sClass = 'status-in_progress'; sText = 'Bảo trì'; }
-            else if (d.status === 'BROKEN') { sClass = 'status-rejected'; sText = 'Hỏng hóc'; }
-            else if (d.status === 'INACTIVE') { sClass = 'status-cancelled'; sText = 'Ngừng dùng'; }
+            let sText = 'Hoạt động tốt';
+            if (d.status === 'MAINTENANCE') { sClass = 'status-in_progress'; sText = 'Đang bảo trì'; }
+            else if (d.status === 'BROKEN') { sClass = 'status-rejected'; sText = 'Bị hỏng'; }
+            else if (d.status === 'DISPOSED') { sClass = 'status-cancelled'; sText = 'Đã thanh lý'; }
             sBadge.className = `request-status ${sClass}`;
             sBadge.textContent = sText;
             tdStatus.appendChild(sBadge);
@@ -174,7 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
         inputDeviceName.value = '';
         inputDeviceType.value = '';
         inputDeviceRoom.value = '';
-        inputDeviceStatus.value = 'ACTIVE';
+        inputDeviceStatus.value = 'GOOD';
         deviceModal.hidden = false;
         inputDeviceCode.focus();
     };
@@ -186,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
         inputDeviceName.value = d.deviceName || '';
         inputDeviceType.value = d.deviceType || '';
         inputDeviceRoom.value = d.room ? d.room.id : '';
-        inputDeviceStatus.value = d.status || 'ACTIVE';
+        inputDeviceStatus.value = d.status || 'GOOD';
         deviceModal.hidden = false;
         inputDeviceName.focus();
     };
