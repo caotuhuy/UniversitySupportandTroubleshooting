@@ -9,10 +9,8 @@
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/create-request.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body class="app-body">
-<div class="app-body">
     <div th:replace="~{fragments/layout :: sidebar}"></div>
     <div class="app-content">
         <div th:replace="~{fragments/layout :: topbar('Tạo yêu cầu hỗ trợ', true)}"></div>
@@ -262,7 +260,6 @@
         </main>
         <div th:replace="~{fragments/layout :: footer}"></div>
     </div>
-</div>
 
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 <div th:replace="~{fragments/layout :: toasts}"></div>
