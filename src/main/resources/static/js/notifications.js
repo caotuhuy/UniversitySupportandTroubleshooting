@@ -152,6 +152,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
+    const updateGlobalBadges = () => {
+        const unread = allNotifications.filter(n => !n.isRead).length;
+        ['headerNotificationBadge', 'topbarNotifBadge', 'sidebarNotifBadge'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            if (unread > 0) {
+                el.textContent = unread > 99 ? '99+' : unread;
+                el.style.display = id === 'headerNotificationBadge' ? 'grid' : '';
+            } else {
+                el.style.display = 'none';
+            }
+        });
+    };
+
     const handleMarkAsRead = async (id) => {
         try {
             const res = await fetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
@@ -166,22 +180,98 @@ document.addEventListener('DOMContentLoaded', () => {
             if (target) target.isRead = true;
             updateCounts();
             renderList();
-
-            // Cập nhật badge trên header
-            const headerBadge = document.getElementById('headerNotificationBadge');
-            if (headerBadge) {
-                const unread = allNotifications.filter(n => !n.isRead).length;
-                if (unread > 0) {
-                    headerBadge.textContent = unread > 99 ? '99+' : unread;
-                    headerBadge.style.display = 'grid';
-                } else {
-                    headerBadge.style.display = 'none';
-                }
-            }
+            updateGlobalBadges();
         } catch (err) {
             showAlert(err.message, 'error');
         }
     };
+
+    const handleMarkAllAsRead = async () => {
+        if (!currentUserId) return;
+        const unreadCount = allNotifications.filter(n => !n.isRead).length;
+        if (unreadCount === 0) {
+            if (window.showToast) window.showToast('info', 'Thông báo', 'Tất cả thông báo đã được đọc.');
+            return;
+        }
+        try {
+            const res = await fetch(`/api/notifications/user/${encodeURIComponent(currentUserId)}/read-all`, {
+                method: 'PUT',
+                headers: { Accept: 'application/json' }
+            });
+            const payload = await res.json();
+            if (!res.ok || !payload.success) throw new Error(payload.message || 'Lỗi đánh dấu tất cả đã đọc.');
+
+            allNotifications.forEach(n => { n.isRead = true; });
+            updateCounts();
+            renderList();
+            updateGlobalBadges();
+            if (window.showToast) window.showToast('success', 'Thành công', 'Đã đánh dấu tất cả thông báo là đã đọc.');
+        } catch (err) {
+            showAlert(err.message, 'error');
+        }
+    };
+
+    const btnMarkAllRead = document.getElementById('btnMarkAllRead');
+    if (btnMarkAllRead) {
+        btnMarkAllRead.addEventListener('click', handleMarkAllAsRead);
+    }
+
+    // Admin Send Notification Modal
+    const btnOpenSendNotif = document.getElementById('btnOpenSendNotif');
+    const sendNotifModal = document.getElementById('sendNotifModal');
+    const sendNotifForm = document.getElementById('sendNotifForm');
+    const notifTargetUser = document.getElementById('notifTargetUser');
+    if (btnOpenSendNotif && sendNotifModal) {
+        let usersLoaded = false;
+        btnOpenSendNotif.addEventListener('click', async () => {
+            sendNotifModal.hidden = false;
+            if (!usersLoaded && notifTargetUser) {
+                try {
+                    const uRes = await fetch('/api/users');
+                    if (uRes.ok) {
+                        const uData = await uRes.json();
+                        (uData.data || []).forEach(u => {
+                            const opt = document.createElement('option');
+                            opt.value = u.id;
+                            opt.textContent = `${u.fullName || u.username} (${u.username})`;
+                            notifTargetUser.appendChild(opt);
+                        });
+                        usersLoaded = true;
+                    }
+                } catch (e) { }
+            }
+        });
+        document.getElementById('btnCloseSendNotifModal')?.addEventListener('click', () => { sendNotifModal.hidden = true; });
+        document.getElementById('btnCancelSendNotif')?.addEventListener('click', () => { sendNotifModal.hidden = true; });
+        sendNotifForm?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const submitBtn = document.getElementById('btnSubmitSendNotif');
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                const payload = {
+                    userId: notifTargetUser.value,
+                    type: document.getElementById('notifInputType').value,
+                    title: document.getElementById('notifInputTitle').value.trim(),
+                    content: document.getElementById('notifInputContent').value.trim()
+                };
+                const res = await fetch('/api/notifications', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Gửi thông báo thất bại.');
+                sendNotifModal.hidden = true;
+                sendNotifForm.reset();
+                if (window.showToast) window.showToast('success', 'Đã gửi', data.message || 'Gửi thông báo thành công.');
+                loadNotifications();
+            } catch (err) {
+                showAlert(err.message, 'error');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
+        });
+    }
 
     filterChips.forEach(chip => {
         chip.addEventListener('click', () => {
