@@ -6,7 +6,6 @@
     <title>Hồ sơ cá nhân — EAUT SUPPORT</title>
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
     <style>
         .profile-layout { display:grid;grid-template-columns:260px 1fr;gap:var(--space-6);align-items:start; }
         @media(max-width:900px) { .profile-layout { grid-template-columns:1fr; } }
@@ -15,22 +14,22 @@
         .profile-side-card { position:sticky;top:calc(var(--topbar-height) + var(--space-5)); }
         .profile-avatar-block {
             display:flex;flex-direction:column;align-items:center;
-            padding:var(--space-8) var(--space-5);border-bottom:1px solid var(--border-color);text-align:center;
+            padding:var(--space-8) var(--space-5);border-bottom:1px solid var(--border-subtle);text-align:center;
         }
         .avatar-xl {
-            width:80px;height:80px;border-radius:50%;
+            width:76px;height:76px;border-radius:var(--radius-lg);
             background:linear-gradient(135deg,var(--brand-primary),var(--brand-secondary));
             display:flex;align-items:center;justify-content:center;
-            color:#fff;font-size:1.8rem;font-weight:700;
+            color:#fff;font-size:1.75rem;font-weight:700;
             margin-bottom:var(--space-4);
-            box-shadow:0 6px 20px rgba(30,95,168,.3);
+            box-shadow:0 6px 18px rgba(37,99,235,.25);
         }
-        .profile-name { font-size:var(--text-xl);font-weight:700;color:var(--text-primary);margin-bottom:var(--space-2); }
-        .profile-side-nav { padding:var(--space-2) 0; }
+        .profile-name { font-size:var(--text-lg);font-weight:700;color:var(--text-primary);margin-bottom:var(--space-2); }
+        .profile-side-nav { padding:var(--space-2); }
         .profile-nav-item {
             display:flex;align-items:center;gap:var(--space-3);
-            padding:var(--space-3) var(--space-4);font-size:var(--text-md);font-weight:500;
-            color:var(--text-secondary);cursor:pointer;border-radius:var(--radius-xs);
+            padding:10px var(--space-3);font-size:var(--text-md);font-weight:500;
+            color:var(--text-secondary);cursor:pointer;border-radius:var(--radius-sm);
             transition:all var(--transition-fast);border:none;background:none;width:100%;text-align:left;
         }
         .profile-nav-item:hover { background:var(--bg-subtle);color:var(--text-primary); }
@@ -51,7 +50,6 @@
     </style>
 </head>
 <body class="app-body">
-<div class="app-body">
     <div th:replace="~{fragments/layout :: sidebar}"></div>
     <div class="app-content">
         <div th:replace="~{fragments/layout :: topbar('Hồ sơ cá nhân', true)}"></div>
@@ -226,7 +224,6 @@
         </main>
         <div th:replace="~{fragments/layout :: footer}"></div>
     </div>
-</div>
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 <div th:replace="~{fragments/layout :: toasts}"></div>
 <script th:src="@{/js/main.js}"></script>
