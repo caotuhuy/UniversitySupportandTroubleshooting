@@ -8,10 +8,8 @@
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/technician-requests.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
 </head>
 <body class="app-body">
-<div class="app-body">
     <div th:replace="~{fragments/layout :: sidebar}"></div>
     <div class="app-content">
         <div th:replace="~{fragments/layout :: topbar('Nhiệm vụ được phân công', true)}"></div>
@@ -187,7 +185,6 @@
         </main>
         <div th:replace="~{fragments/layout :: footer}"></div>
     </div>
-</div>
 
 <!-- Action Modal: Tiến độ / Cần thông tin / Hoàn thành -->
 <div class="modal-backdrop" id="techActionModal" hidden>
