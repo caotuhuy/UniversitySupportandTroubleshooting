@@ -1,24 +1,13 @@
 :root {
-    --primary-color: #2563eb;
-    --primary-hover: #1d4ed8;
+    --primary-color: #1e5fa8;
+    --primary-hover: #164d8c;
     --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
     --card-bg: rgba(255, 255, 255, 0.05);
     --card-border: rgba(255, 255, 255, 0.1);
-    --text-primary: #1f2937;
-    --text-secondary: #4b5563;
-    --text-muted: #6b7280;
-    --text-placeholder: #9ca3af;
-    --text-inverse: #ffffff;
-    --accent-glow: rgba(37, 99, 235, 0.3);
+    --accent-glow: rgba(30, 95, 168, 0.3);
 }
 
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-}
-
+/* style.css is only for the standalone API test landing page */
 body:not(.app-body) {
     background: var(--bg-gradient);
     min-height: 100vh;
@@ -27,6 +16,8 @@ body:not(.app-body) {
     align-items: center;
     color: #f8fafc;
     padding: 20px;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    box-sizing: border-box;
 }
 
 .container {
