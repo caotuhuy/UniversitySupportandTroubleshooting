@@ -3,6 +3,8 @@
     display: flex;
     gap: 10px;
     margin-bottom: 20px;
+    flex-wrap: wrap;
+    /* Thêm để tự động xuống dòng trên mobile */
 }
 
 .notifications-container {
@@ -14,40 +16,70 @@
 
 .notif-card {
     background: #ffffff;
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 18px 20px;
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 10px;
+    /* Bo góc mềm mại hơn */
+    padding: 16px 20px;
     display: flex;
     align-items: flex-start;
     gap: 16px;
-    transition: box-shadow 0.15s, border-color 0.15s;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    /* Đổ bóng cơ bản nhẹ */
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    /* Chuyển động mượt */
 }
 
 .notif-card:hover {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+    /* Đổ bóng sâu hơn khi hover */
     border-color: #cbd5e1;
+    transform: translateY(-2px);
+    /* Hiệu ứng nhấc nhẹ thẻ lên */
 }
 
 .notif-card.unread {
     background: #f8fafc;
     border-left: 4px solid var(--teal);
+    /* Có thể thêm chút bóng sáng màu teal nếu muốn nhấn mạnh */
+    /* box-shadow: -2px 0 8px rgba(20, 184, 166, 0.1); */
 }
 
 .notif-icon {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     display: grid;
     place-items: center;
-    font-size: 1.1rem;
+    font-size: 1.15rem;
     flex-shrink: 0;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05);
+    /* Viền chìm nhẹ cho icon */
 }
 
-.notif-icon.INFO { background: #e0f2fe; color: #0284c7; }
-.notif-icon.WARNING { background: #fef3c7; color: #d97706; }
-.notif-icon.DANGER { background: #fee2e2; color: #dc2626; }
-.notif-icon.SUCCESS { background: #dcfce7; color: #16a34a; }
-.notif-icon.ASSIGNMENT { background: #ede9fe; color: #7c3aed; }
+.notif-icon.INFO {
+    background: #e0f2fe;
+    color: #0284c7;
+}
+
+.notif-icon.WARNING {
+    background: #fef3c7;
+    color: #d97706;
+}
+
+.notif-icon.DANGER {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.notif-icon.SUCCESS {
+    background: #dcfce7;
+    color: #16a34a;
+}
+
+.notif-icon.ASSIGNMENT {
+    background: #ede9fe;
+    color: #7c3aed;
+}
 
 .notif-body {
     flex: 1;
@@ -57,26 +89,28 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
 }
 
 .notif-title {
-    font-size: 0.92rem;
+    font-size: 0.95rem;
     font-weight: 700;
-    color: var(--navy);
+    color: var(--navy, #0f172a);
     margin: 0;
+    letter-spacing: -0.01em;
 }
 
 .notif-time {
     font-size: 0.75rem;
     color: #94a3b8;
+    font-weight: 500;
 }
 
 .notif-content {
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     color: #475569;
-    margin: 0 0 8px 0;
-    line-height: 1.45;
+    margin: 0 0 12px 0;
+    line-height: 1.5;
 }
 
 .notif-actions {
@@ -88,16 +122,23 @@
     background: transparent;
     border: 1px solid #cbd5e1;
     color: #475569;
-    padding: 3px 10px;
-    border-radius: 4px;
-    font-size: 0.72rem;
+    padding: 4px 12px;
+    border-radius: 6px;
+    font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.15s;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }
 
 .btn-mark-read:hover {
     background: #f1f5f9;
-    color: var(--teal);
-    border-color: var(--teal);
+    color: var(--teal, #0d9488);
+    border-color: var(--teal, #0d9488);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.btn-mark-read:active {
+    transform: translateY(1px);
+    /* Hiệu ứng lún nút khi click */
 }
