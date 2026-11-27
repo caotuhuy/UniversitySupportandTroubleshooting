@@ -6,24 +6,26 @@
     <title>Chỉnh sửa yêu cầu | EAUT SUPPORT</title>
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
     <link rel="stylesheet" th:href="@{/css/create-request.css}">
     <link rel="stylesheet" th:href="@{/css/request-edit.css}">
 </head>
 <body class="app-body edit-request-page">
-    <div class="app-shell">
+    <div th:replace="~{fragments/layout :: sidebar}"></div>
+
+    <div class="app-content">
         <div th:replace="~{fragments/layout :: topbar('Chỉnh sửa yêu cầu', true)}"></div>
-        <div th:replace="~{fragments/layout :: sidebar}"></div>
 
         <main class="app-main">
             <!-- Navigation Back Link -->
-            <div class="page-heading edit-heading">
+            <div class="page-header edit-heading">
                 <div>
-                    <p class="section-kicker">CHỈNH SỬA YÊU CẦU HỖ TRỢ</p>
-                    <h1 id="pageTitleHeading">Chỉnh sửa yêu cầu</h1>
+                    <div class="section-eyebrow">CHỈNH SỬA YÊU CẦU HỖ TRỢ</div>
+                    <h1 class="page-title" id="pageTitleHeading">Chỉnh sửa yêu cầu</h1>
                     <p class="page-subtitle" id="pageSubHeading">Cập nhật thông tin chi tiết sự cố cần hỗ trợ.</p>
                 </div>
-                <a class="secondary-link" id="backToDetailTopLink" th:href="@{/requests}">← Quay lại chi tiết yêu cầu</a>
+                <div class="page-actions">
+                    <a class="btn btn-secondary" id="backToDetailTopLink" th:href="@{/requests}">← Quay lại chi tiết yêu cầu</a>
+                </div>
             </div>
 
             <!-- Loading State -->
@@ -190,7 +192,9 @@
         <div th:replace="~{fragments/layout :: footer}"></div>
     </div>
 
-    <div class="sidebar-overlay" data-sidebar-toggle></div>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div th:replace="~{fragments/layout :: toasts}"></div>
+    <div th:replace="~{fragments/layout :: page-scripts}"></div>
     <script th:src="@{/js/main.js}"></script>
     <script th:src="@{/js/request-edit.js}"></script>
 </body>

@@ -3,69 +3,83 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quản lý danh mục sự cố | EAUT SUPPORT</title>
+    <title>Quản lý danh mục sự cố — EAUT SUPPORT</title>
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
     <link rel="stylesheet" th:href="@{/css/requests.css}">
-    <link rel="stylesheet" th:href="@{/css/technician-requests.css}">
 </head>
 <body class="app-body">
-    <div th:replace="~{fragments/layout :: topbar('Danh mục sự cố &amp; Hỗ trợ', true)}"></div>
-    <div class="sidebar-overlay"></div>
     <div th:replace="~{fragments/layout :: sidebar}"></div>
 
-    <main class="app-main">
-        <div class="page-heading">
-            <div>
-                <p class="section-kicker">QUẢN TRỊ HỆ THỐNG</p>
-                <h1>Danh Mục Sự Cố &amp; Hỗ Trợ</h1>
-                <p class="page-subtitle">Phân loại các lĩnh vực hỗ trợ như Phần cứng, Phần mềm, Mạng, Tài khoản, Thiết bị</p>
+    <div class="app-content">
+        <div th:replace="~{fragments/layout :: topbar('Danh mục sự cố &amp; Hỗ trợ', true)}"></div>
+
+        <main class="app-main">
+            <div class="page-header">
+                <div class="page-title-group">
+                    <div class="section-eyebrow">QUẢN TRỊ HỆ THỐNG</div>
+                    <h1 class="page-title">Danh Mục Sự Cố &amp; Hỗ Trợ</h1>
+                    <p class="page-subtitle">Phân loại các lĩnh vực hỗ trợ như Phần cứng, Phần mềm, Mạng, Tài khoản, Thiết bị.</p>
+                </div>
+                <div class="header-tools">
+                    <button type="button" class="btn btn-primary" id="btnOpenCreateCat">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        Thêm danh mục
+                    </button>
+                </div>
             </div>
-            <div class="header-tools">
-                <button type="button" class="primary-button" id="btnOpenCreateCat">＋ Thêm danh mục</button>
+
+            <div class="card" style="margin-bottom: var(--space-5);">
+                <div class="table-toolbar">
+                    <div class="table-toolbar-left">
+                        <div class="search-bar">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="catSearchInput" class="form-control" placeholder="Tìm kiếm theo tên hoặc mô tả...">
+                        </div>
+                    </div>
+                </div>
             </div>
-        </div>
 
-        <div class="filter-search-wrapper" style="margin-bottom: 20px; display: flex; gap: 12px;">
-            <input type="text" id="catSearchInput" class="form-control" placeholder="Tìm kiếm theo tên hoặc mô tả..." style="max-width: 320px;">
-        </div>
+            <div id="catAlert" class="tech-alert" style="display: none;"></div>
 
-        <div id="catAlert" class="tech-alert" style="display: none;"></div>
-
-        <!-- Loading -->
-        <div id="catLoading" class="panel loading-state">
-            <div class="loading-spinner"></div>
-            <p>Đang tải danh mục sự cố...</p>
-        </div>
-
-        <!-- Empty -->
-        <div id="catEmpty" class="panel empty-state" hidden>
-            <p class="empty-icon">◈</p>
-            <h3>Không có danh mục nào</h3>
-            <p>Chưa có danh mục sự cố nào được tạo trong hệ thống.</p>
-        </div>
-
-        <!-- Table -->
-        <div id="catContent" class="panel table-panel" hidden>
-            <div class="table-responsive">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Tên danh mục</th>
-                            <th>Mô tả</th>
-                            <th>Trạng thái</th>
-                            <th>Hành động</th>
-                        </tr>
-                    </thead>
-                    <tbody id="catTableBody">
-                        <!-- Dynamic items -->
-                    </tbody>
-                </table>
+            <!-- Loading -->
+            <div id="catLoading" class="panel loading-state">
+                <div class="loading-spinner"></div>
+                <p>Đang tải danh mục sự cố...</p>
             </div>
-        </div>
-    </main>
+
+            <!-- Empty -->
+            <div id="catEmpty" class="panel empty-state" hidden>
+                <div class="empty-state-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                </div>
+                <div class="empty-state-title">Không có danh mục nào</div>
+                <div class="empty-state-desc">Chưa có danh mục sự cố nào được tạo trong hệ thống.</div>
+            </div>
+
+            <!-- Table -->
+            <div id="catContent" class="panel table-panel" hidden>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Tên danh mục</th>
+                                <th>Mô tả</th>
+                                <th>Trạng thái</th>
+                                <th class="col-actions">Hành động</th>
+                            </tr>
+                        </thead>
+                        <tbody id="catTableBody">
+                            <!-- Dynamic items -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+
+        <div th:replace="~{fragments/layout :: footer}"></div>
+    </div>
 
     <!-- Modal Thêm/Sửa danh mục -->
     <div class="modal-backdrop" id="catModal" hidden>
@@ -74,29 +88,29 @@
             <form id="catForm">
                 <input type="hidden" id="catIdInput">
                 <div class="form-group" style="margin-top: 14px;">
-                    <label for="inputCatName">Tên danh mục <span class="required">*</span></label>
+                    <label class="form-label" for="inputCatName">Tên danh mục <span class="required">*</span></label>
                     <input type="text" id="inputCatName" class="form-control" required placeholder="Ví dụ: Sự cố Mạng &amp; WiFi">
                 </div>
                 <div class="form-group" style="margin-top: 14px;">
-                    <label for="inputCatDesc">Mô tả</label>
+                    <label class="form-label" for="inputCatDesc">Mô tả</label>
                     <textarea id="inputCatDesc" class="form-control" rows="3" placeholder="Mô tả phạm vi sự cố..."></textarea>
                 </div>
                 <div class="form-group" style="margin-top: 14px;">
-                    <label for="inputCatStatus">Trạng thái</label>
+                    <label class="form-label" for="inputCatStatus">Trạng thái</label>
                     <select id="inputCatStatus" class="form-control">
                         <option value="ACTIVE">Hoạt động (ACTIVE)</option>
                         <option value="INACTIVE">Tạm ngưng (INACTIVE)</option>
                     </select>
                 </div>
                 <div class="modal-actions" style="margin-top: 20px;">
-                    <button type="button" class="secondary-button" id="btnCatModalClose">Hủy</button>
-                    <button type="submit" class="primary-button" id="btnCatModalSubmit">Lưu danh mục</button>
+                    <button type="button" class="btn btn-secondary" id="btnCatModalClose">Hủy</button>
+                    <button type="submit" class="btn btn-primary" id="btnCatModalSubmit">Lưu danh mục</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <div th:replace="~{fragments/layout :: footer}"></div>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
     <div th:replace="~{fragments/layout :: toasts}"></div>
     <div th:replace="~{fragments/layout :: page-scripts}"></div>
 

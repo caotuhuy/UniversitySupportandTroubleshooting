@@ -8,10 +8,138 @@
     <title>Dashboard — EAUT SUPPORT</title>
     <link rel="stylesheet" th:href="@{/css/design-system.css}">
     <link rel="stylesheet" th:href="@{/css/layout.css}">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <style>
+        .sla-metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-3);
+            margin-bottom: var(--space-4);
+        }
+        .sla-metric-box {
+            border-radius: var(--radius-sm);
+            padding: var(--space-3) var(--space-4);
+            border: 1px solid var(--border-color);
+            background: var(--bg-base);
+        }
+        .sla-metric-box.overdue {
+            background: var(--status-rejected-bg);
+            border-color: var(--status-rejected-border);
+        }
+        .sla-metric-box.warning {
+            background: var(--status-waiting-bg);
+            border-color: var(--status-waiting-border);
+        }
+        .sla-metric-label {
+            font-size: var(--text-xs);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 4px;
+        }
+        .sla-metric-box.overdue .sla-metric-label { color: var(--status-rejected-text); }
+        .sla-metric-box.warning .sla-metric-label { color: var(--status-waiting-text); }
+        .sla-metric-val {
+            font-size: 1.5rem;
+            font-weight: 700;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+        .sla-metric-box.overdue .sla-metric-val { color: #dc2626; }
+        .sla-metric-box.warning .sla-metric-val { color: #d97706; }
+        .sla-progress-wrap {
+            margin-top: var(--space-2);
+        }
+        .sla-progress-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: var(--text-sm);
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+        .sla-progress-track {
+            height: 7px;
+            background: var(--bg-subtle);
+            border-radius: var(--radius-full);
+            overflow: hidden;
+        }
+        .sla-progress-fill {
+            height: 100%;
+            border-radius: var(--radius-full);
+            transition: width 0.5s ease, background-color 0.3s ease;
+            background: #10b981;
+        }
+        .status-chart-wrap {
+            display: flex;
+            align-items: center;
+            gap: var(--space-4);
+            padding-bottom: var(--space-4);
+            margin-bottom: var(--space-3);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .status-donut-svg {
+            width: 96px;
+            height: 96px;
+            flex-shrink: 0;
+            transform: rotate(-90deg);
+        }
+        .status-chart-summary {
+            flex: 1;
+            min-width: 0;
+        }
+        .status-chart-total {
+            font-size: 1.375rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            line-height: 1.2;
+            font-variant-numeric: tabular-nums;
+        }
+        .status-chart-caption {
+            font-size: var(--text-xs);
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+        .bar-stat-row {
+            margin-bottom: 12px;
+        }
+        .bar-stat-row:last-child {
+            margin-bottom: 0;
+        }
+        .bar-stat-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+            gap: var(--space-2);
+        }
+        .bar-stat-label {
+            font-size: var(--text-sm);
+            color: var(--text-secondary);
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .bar-stat-val {
+            font-size: var(--text-sm);
+            font-weight: 600;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+        .bar-stat-track {
+            height: 6px;
+            background: var(--bg-subtle);
+            border-radius: var(--radius-full);
+            overflow: hidden;
+        }
+        .bar-stat-fill {
+            height: 100%;
+            border-radius: var(--radius-full);
+            transition: width 0.5s ease;
+        }
+    </style>
 </head>
 <body class="app-body">
-<div class="app-body">
 
     <!-- Sidebar -->
     <div th:replace="~{fragments/layout :: sidebar}"></div>
@@ -283,19 +411,24 @@
                             <span class="badge badge-green" id="slaComplianceBadge">—%</span>
                         </div>
                         <div class="card-body-sm">
-                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin-bottom:var(--space-4)">
-                                <div style="background:var(--status-rejected-bg);border:1px solid var(--status-rejected-border);border-radius:var(--radius-sm);padding:var(--space-3);text-align:center">
-                                    <div style="font-size:var(--text-xs);font-weight:700;color:var(--status-rejected-text);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Quá hạn</div>
-                                    <div id="slaOverdueCount" style="font-size:1.6rem;font-weight:700;color:#dc2626;line-height:1">0</div>
+                            <div class="sla-metrics-grid">
+                                <div class="sla-metric-box overdue">
+                                    <div class="sla-metric-label">Quá hạn</div>
+                                    <div id="slaOverdueCount" class="sla-metric-val">0</div>
                                 </div>
-                                <div style="background:var(--status-waiting-bg);border:1px solid var(--status-waiting-border);border-radius:var(--radius-sm);padding:var(--space-3);text-align:center">
-                                    <div style="font-size:var(--text-xs);font-weight:700;color:var(--status-waiting-text);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px">Sắp hết</div>
-                                    <div id="slaWarningCount" style="font-size:1.6rem;font-weight:700;color:#d97706;line-height:1">0</div>
+                                <div class="sla-metric-box warning">
+                                    <div class="sla-metric-label">Sắp hết hạn</div>
+                                    <div id="slaWarningCount" class="sla-metric-val">0</div>
                                 </div>
                             </div>
-                            <div style="font-size:var(--text-sm);color:var(--text-muted);line-height:1.5">
-                                Tỷ lệ tuân thủ SLA:
-                                <strong id="slaRateText" style="color:#059669">—%</strong>
+                            <div class="sla-progress-wrap">
+                                <div class="sla-progress-header">
+                                    <span>Tỷ lệ tuân thủ SLA</span>
+                                    <strong id="slaRateText" style="color:#059669; font-variant-numeric: tabular-nums;">—%</strong>
+                                </div>
+                                <div class="sla-progress-track">
+                                    <div id="slaProgressBar" class="sla-progress-fill" style="width: 0%;"></div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -315,8 +448,19 @@
                         <div id="activityLoading" class="card-body-sm" style="color:var(--text-muted);font-size:var(--text-sm)">
                             Đang tải...
                         </div>
-                        <ul id="activityList" class="card-body-sm" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px" hidden>
-                        </ul>
+                        <div class="card-body-sm" id="activityChartWrap" hidden>
+                            <div class="status-chart-wrap">
+                                <svg class="status-donut-svg" viewBox="0 0 42 42" id="statusDonutSvg" aria-hidden="true">
+                                    <circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#f1f5f9" stroke-width="5"></circle>
+                                </svg>
+                                <div class="status-chart-summary">
+                                    <div class="status-chart-total" id="statusChartTotal">0</div>
+                                    <div class="status-chart-caption">Tổng yêu cầu được phân loại theo 8 trạng thái</div>
+                                </div>
+                            </div>
+                            <ul id="activityList" style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:4px">
+                            </ul>
+                        </div>
                     </div>
 
                     <!-- Category Stats -->
@@ -361,13 +505,25 @@
                 </div>
             </div>
 
+            <!-- ── Time-series Chart (Admin Only) ── -->
+            <div class="card" style="margin-top:var(--space-6)" sec:authorize="hasRole('ADMIN')">
+                <div class="card-header">
+                    <div>
+                        <div class="section-eyebrow" style="margin-bottom:4px">XU HƯỚNG</div>
+                        <h2 class="card-title">Yêu cầu theo thời gian</h2>
+                    </div>
+                    <a class="btn btn-sm btn-ghost" th:href="@{/admin/reports}">Xem báo cáo chi tiết →</a>
+                </div>
+                <div id="timeSeriesStats" class="card-body-sm">
+                    <p style="color:var(--text-muted);font-size:var(--text-sm)">Đang tải...</p>
+                </div>
+            </div>
+
         </main>
 
         <!-- Footer -->
         <div th:replace="~{fragments/layout :: footer}"></div>
     </div>
-
-</div>
 
 <!-- Sidebar Overlay -->
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
@@ -448,35 +604,70 @@ async function loadDashboard() {
         // SLA Panel
         document.getElementById('slaOverdueCount').textContent = s.overdueCount ?? 0;
         document.getElementById('slaWarningCount').textContent = s.slaWarningCount ?? 0;
-        const rate = (s.slaComplianceRate ?? 100).toFixed(1);
+        const rateNum = Number(s.slaComplianceRate ?? 100);
+        const rate = rateNum.toFixed(1);
         document.getElementById('slaRateText').textContent = rate + '%';
-        document.getElementById('slaRateText').style.color = rate >= 90 ? '#059669' : rate >= 70 ? '#d97706' : '#dc2626';
+        document.getElementById('slaRateText').style.color = rateNum >= 90 ? '#059669' : rateNum >= 70 ? '#d97706' : '#dc2626';
+        const slaBar = document.getElementById('slaProgressBar');
+        if (slaBar) {
+            slaBar.style.width = Math.max(0, Math.min(100, rateNum)) + '%';
+            slaBar.style.background = rateNum >= 90 ? '#10b981' : rateNum >= 70 ? '#f59e0b' : '#ef4444';
+        }
         document.getElementById('slaComplianceBadge').textContent = rate + '%';
         document.getElementById('slaComplianceBadge').className = 'badge ' +
-            (rate >= 90 ? 'badge-green' : rate >= 70 ? 'badge-orange' : 'badge-red');
+            (rateNum >= 90 ? 'badge-green' : rateNum >= 70 ? 'badge-orange' : 'badge-red');
 
-        // Activity List (status breakdown)
+        // Activity List (status breakdown + Donut SVG)
         const actList  = document.getElementById('activityList');
         const actLoad  = document.getElementById('activityLoading');
+        const actWrap  = document.getElementById('activityChartWrap');
+        const donutSvg = document.getElementById('statusDonutSvg');
+        const chartTotalEl = document.getElementById('statusChartTotal');
         const statuses = ['PENDING','RECEIVED','ASSIGNED','IN_PROGRESS','WAITING_INFO','COMPLETED','REJECTED','CANCELLED'];
         const countKey = { PENDING:'pendingRequests', RECEIVED:'receivedRequests', ASSIGNED:'assignedRequests',
             IN_PROGRESS:'inProgressRequests', WAITING_INFO:'waitingInfoRequests', COMPLETED:'completedRequests',
             REJECTED:'rejectedRequests', CANCELLED:'cancelledRequests' };
         actList.innerHTML = '';
+        let totalStatusCount = 0;
+        statuses.forEach(function(st) { totalStatusCount += (s[countKey[st]] ?? 0); });
+        if (chartTotalEl) chartTotalEl.textContent = totalStatusCount;
+        if (donutSvg) {
+            donutSvg.innerHTML = '<circle cx="21" cy="21" r="15.91549430918954" fill="transparent" stroke="#f1f5f9" stroke-width="5"></circle>';
+            if (totalStatusCount > 0) {
+                let offset = 0;
+                statuses.forEach(function(st) {
+                    const cnt = s[countKey[st]] ?? 0;
+                    if (cnt <= 0) return;
+                    const pct = (cnt / totalStatusCount) * 100;
+                    const seg = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    seg.setAttribute('cx', '21');
+                    seg.setAttribute('cy', '21');
+                    seg.setAttribute('r', '15.91549430918954');
+                    seg.setAttribute('fill', 'transparent');
+                    seg.setAttribute('stroke', ACTIVITY_COLORS[st]);
+                    seg.setAttribute('stroke-width', '5');
+                    seg.setAttribute('stroke-dasharray', pct + ' ' + (100 - pct));
+                    seg.setAttribute('stroke-dashoffset', String(-offset));
+                    donutSvg.appendChild(seg);
+                    offset += pct;
+                });
+            }
+        }
         statuses.forEach(function(st) {
             const cnt = s[countKey[st]] ?? 0;
             const info = STATUS_LABELS[st];
             const li = document.createElement('li');
-            li.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border-color)';
+            li.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-subtle)';
             li.innerHTML =
                 '<span style="display:flex;align-items:center;gap:8px">' +
                 '  <span style="width:8px;height:8px;border-radius:50%;background:' + ACTIVITY_COLORS[st] + ';flex-shrink:0"></span>' +
                 '  <span style="font-size:var(--text-sm);color:var(--text-secondary)">' + info.label + '</span>' +
                 '</span>' +
-                '<strong style="font-size:var(--text-md);font-weight:700;color:var(--text-primary)">' + cnt + '</strong>';
+                '<strong style="font-size:var(--text-md);font-weight:600;color:var(--text-primary);font-variant-numeric:tabular-nums">' + cnt + '</strong>';
             actList.appendChild(li);
         });
         actLoad.hidden = true;
+        if (actWrap) actWrap.hidden = false;
         actList.hidden = false;
 
         // Category Stats
@@ -489,6 +680,32 @@ async function loadDashboard() {
 
         // Technician Stats
         renderBarStats('technicianStats', s.requestsByTechnician || {}, null, s.totalRequests);
+
+        // Time Series Stats (Admin Only)
+        const timeEl = document.getElementById('timeSeriesStats');
+        if (timeEl) {
+            try {
+                const rr = await fetch('/api/reports/summary');
+                if (rr.ok) {
+                    const rj = await rr.json();
+                    const entries = Object.entries((rj.data && rj.data.requestsByDate) || {});
+                    if (entries.length === 0) {
+                        timeEl.innerHTML = '<p style="color:var(--text-muted);font-size:var(--text-sm)">Chưa có dữ liệu theo thời gian.</p>';
+                    } else {
+                        const maxVal = Math.max(...entries.map(e => e[1]), 1);
+                        timeEl.innerHTML = '<div style="display:flex;align-items:flex-end;gap:10px;height:120px;overflow-x:auto;padding-top:12px">' +
+                            entries.map(([day, cnt]) => {
+                                const h = Math.max(Math.round((cnt / maxVal) * 85), 6);
+                                return `<div style="display:flex;flex-direction:column;align-items:center;min-width:48px;flex:1" title="${day}: ${cnt} yêu cầu">
+                                    <span style="font-size:11px;font-weight:600;margin-bottom:4px;font-variant-numeric:tabular-nums">${cnt}</span>
+                                    <div style="width:100%;max-width:28px;height:${h}px;background:var(--brand-primary);border-radius:4px 4px 0 0"></div>
+                                    <span style="font-size:10px;color:var(--text-muted);margin-top:5px;white-space:nowrap">${day.slice(0,5)}</span>
+                                </div>`;
+                            }).join('') + '</div>';
+                    }
+                }
+            } catch (ignored) {}
+        }
 
     } catch(e) {
         document.getElementById('kpiSkeleton').hidden = true;
@@ -542,15 +759,15 @@ function renderBarStats(containerId, dataMap, colorMap, total) {
     container.innerHTML = entries.map(function(entry, i) {
         const key = entry[0], val = entry[1];
         const pct = Math.round((val / maxVal) * 100);
-        const defaultColors = ['#1e5fa8','#0e7490','#7c3aed','#059669','#d97706','#dc2626','#0369a1','#475569'];
+        const defaultColors = ['#2563eb','#0284c7','#7c3aed','#059669','#d97706','#dc2626','#0369a1','#475569'];
         const color = (colorMap && colorMap[key]) ? colorMap[key] : defaultColors[i % defaultColors.length];
-        return '<div style="margin-bottom:10px">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">' +
-            '  <span style="font-size:var(--text-sm);color:var(--text-secondary);font-weight:500">' + key + '</span>' +
-            '  <strong style="font-size:var(--text-sm);color:var(--text-primary)">' + val + '</strong>' +
+        return '<div class="bar-stat-row">' +
+            '<div class="bar-stat-head">' +
+            '  <span class="bar-stat-label">' + key + '</span>' +
+            '  <strong class="bar-stat-val">' + val + '</strong>' +
             '</div>' +
-            '<div style="height:6px;background:var(--bg-muted);border-radius:3px;overflow:hidden">' +
-            '  <div style="height:100%;width:' + pct + '%;background:' + color + ';border-radius:3px;transition:width .5s ease"></div>' +
+            '<div class="bar-stat-track">' +
+            '  <div class="bar-stat-fill" style="width:' + pct + '%;background:' + color + ';"></div>' +
             '</div></div>';
     }).join('');
 }

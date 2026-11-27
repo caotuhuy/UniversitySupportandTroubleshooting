@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý kỹ thuật viên — EAUT SUPPORT</title>
+    <link rel="stylesheet" th:href="@{/css/design-system.css}">
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/requests.css}">
+</head>
+<body class="app-body">
+    <div th:replace="~{fragments/layout :: sidebar}"></div>
+    <div class="app-content">
+        <div th:replace="~{fragments/layout :: topbar('Quản lý kỹ thuật viên', true)}"></div>
+        <main class="app-main">
+            <div class="page-header">
+                <div class="page-title-group">
+                    <div class="section-eyebrow">QUẢN TRỊ HỆ THỐNG</div>
+                    <h1 class="page-title">Quản Lý Kỹ Thuật Viên &amp; Hiệu Suất</h1>
+                    <p class="page-subtitle">Theo dõi tải công việc hiện tại, số lượng hoàn thành, quá hạn và tỷ lệ tuân thủ SLA của từng kỹ thuật viên.</p>
+                </div>
+                <div class="page-actions">
+                    <a class="btn btn-secondary" th:href="@{/admin/users}">Quản lý tài khoản</a>
+                </div>
+            </div>
+
+            <div class="card" style="margin-bottom: var(--space-5);">
+                <div class="table-toolbar">
+                    <div class="table-toolbar-left">
+                        <div class="search-bar">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="search" id="techSearchInput" class="form-control" placeholder="Tìm theo tên, username, email...">
+                        </div>
+                        <select id="techStatusFilter" class="filter-select">
+                            <option value="ALL">Tất cả trạng thái</option>
+                            <option value="ACTIVE">Đang hoạt động</option>
+                            <option value="LOCKED">Đã khóa</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div id="techLoading" class="panel loading-state">
+                <div class="loading-spinner"></div>
+                <p>Đang tải hiệu suất kỹ thuật viên...</p>
+            </div>
+
+            <div id="techEmpty" class="panel empty-state" hidden>
+                <div class="empty-state-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </div>
+                <div class="empty-state-title">Không có kỹ thuật viên phù hợp</div>
+                <div class="empty-state-desc">Chưa có kỹ thuật viên nào hoặc không khớp bộ lọc tìm kiếm.</div>
+            </div>
+
+            <div id="techContent" class="card" hidden>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Kỹ thuật viên</th>
+                                <th>Liên hệ</th>
+                                <th>Trạng thái</th>
+                                <th>Đang phụ trách</th>
+                                <th>Đã hoàn thành</th>
+                                <th>Quá hạn</th>
+                                <th>TB xử lý (giờ)</th>
+                                <th>Đúng SLA</th>
+                                <th class="col-actions">Điều phối</th>
+                            </tr>
+                        </thead>
+                        <tbody id="techTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+        <div th:replace="~{fragments/layout :: footer}"></div>
+    </div>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div th:replace="~{fragments/layout :: toasts}"></div>
+    <div th:replace="~{fragments/layout :: page-scripts}"></div>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            let allTechs = [];
+            const loading = document.getElementById('techLoading');
+            const empty = document.getElementById('techEmpty');
+            const content = document.getElementById('techContent');
+            const tbody = document.getElementById('techTableBody');
+            const searchInput = document.getElementById('techSearchInput');
+            const statusFilter = document.getElementById('techStatusFilter');
+
+            function render() {
+                const kw = (searchInput.value || '').toLowerCase().trim();
+                const st = statusFilter.value;
+                const filtered = allTechs.filter(t => {
+                    if (st !== 'ALL' && t.status !== st) return false;
+                    if (kw) {
+                        return (t.fullName || '').toLowerCase().includes(kw) ||
+                               (t.username || '').toLowerCase().includes(kw) ||
+                               (t.email || '').toLowerCase().includes(kw);
+                    }
+                    return true;
+                });
+                if (filtered.length === 0) {
+                    empty.hidden = false;
+                    content.hidden = true;
+                    return;
+                }
+                empty.hidden = true;
+                content.hidden = false;
+                tbody.innerHTML = filtered.map(t => {
+                    const isLocked = t.status === 'LOCKED';
+                    const statusBadge = isLocked
+                        ? '<span class="badge badge-rejected"><span class="badge-dot"></span>Đã khóa</span>'
+                        : '<span class="badge badge-completed"><span class="badge-dot"></span>Hoạt động</span>';
+                    const slaClass = t.slaComplianceRate >= 90 ? 'badge-green' : t.slaComplianceRate >= 70 ? 'badge-orange' : 'badge-red';
+                    return `<tr>
+                        <td class="col-title"><strong>${t.fullName || t.username}</strong><span>@${t.username}</span></td>
+                        <td><div>${t.email || '—'}</div><span style="font-size:var(--text-xs);color:var(--text-muted)">${t.phone || ''}</span></td>
+                        <td>${statusBadge}</td>
+                        <td><span class="badge badge-blue">${t.activeCount}</span></td>
+                        <td><span class="badge badge-green">${t.completedCount}</span></td>
+                        <td><span class="badge ${t.overdueCount > 0 ? 'badge-red' : 'badge-gray'}">${t.overdueCount}</span></td>
+                        <td style="font-variant-numeric:tabular-nums">${t.avgResolutionHours}h</td>
+                        <td><span class="badge ${slaClass}">${t.slaComplianceRate}%</span></td>
+                        <td class="col-actions"><a href="/admin/requests" class="btn btn-sm btn-secondary">Xem điều phối</a></td>
+                    </tr>`;
+                }).join('');
+            }
+
+            try {
+                const res = await fetch('/api/reports/summary');
+                const json = await res.json();
+                if (!res.ok || !json.success) throw new Error(json.message || 'Lỗi tải dữ liệu');
+                allTechs = (json.data && json.data.technicianPerformances) || [];
+                render();
+            } catch (e) {
+                empty.hidden = false;
+                if (window.showToast) window.showToast('error', 'Lỗi', e.message);
+            } finally {
+                loading.hidden = true;
+            }
+
+            searchInput.addEventListener('input', render);
+            statusFilter.addEventListener('change', render);
+        });
+    </script>
+</body>
+</html>
