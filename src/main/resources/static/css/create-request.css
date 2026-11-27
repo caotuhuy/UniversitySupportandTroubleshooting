@@ -76,7 +76,7 @@
 
 .priority-card {
     position: relative;
-    border: 2px solid var(--border-color);
+    border: 1.5px solid var(--border-color);
     border-radius: var(--radius-md);
     padding: var(--space-4) var(--space-3);
     cursor: pointer;
@@ -87,6 +87,7 @@
     flex-direction: column;
     align-items: center;
     gap: 4px;
+    box-shadow: var(--shadow-xs);
 }
 
 .priority-card input[type="radio"] {
@@ -99,13 +100,13 @@
 .priority-card:hover {
     border-color: var(--brand-primary);
     background: var(--brand-primary-light);
-    transform: translateY(-2px);
+    transform: translateY(-1px);
 }
 
 .priority-card.selected {
     border-color: var(--priority-color, var(--brand-primary));
     background: var(--priority-bg, var(--brand-primary-light));
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
 }
 
 .priority-card-label {
