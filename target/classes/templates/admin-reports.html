@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Báo cáo &amp; Thống kê — EAUT SUPPORT</title>
+    <link rel="stylesheet" th:href="@{/css/design-system.css}">
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/requests.css}">
+</head>
+<body class="app-body">
+    <div th:replace="~{fragments/layout :: sidebar}"></div>
+    <div class="app-content">
+        <div th:replace="~{fragments/layout :: topbar('Báo cáo &amp; Thống kê', true)}"></div>
+        <main class="app-main">
+            <div class="page-header">
+                <div class="page-title-group">
+                    <div class="section-eyebrow">BÁO CÁO QUẢN TRỊ</div>
+                    <h1 class="page-title">Báo Cáo Thống Kê &amp; Xuất Dữ Liệu</h1>
+                    <p class="page-subtitle">Thống kê theo thời gian, hiệu suất kỹ thuật viên và xuất báo cáo Excel (.xlsx) / PDF.</p>
+                </div>
+                <div class="page-actions">
+                    <button type="button" class="btn btn-success" id="btnExportExcel">Xuất Excel (.xlsx)</button>
+                    <button type="button" class="btn btn-primary" id="btnExportPdf">Xuất PDF (.pdf)</button>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="card" style="margin-bottom: var(--space-5);">
+                <div class="table-toolbar">
+                    <div class="table-toolbar-left">
+                        <input type="date" id="repFromDate" class="filter-select" aria-label="Từ ngày">
+                        <input type="date" id="repToDate" class="filter-select" aria-label="Đến ngày">
+                        <select id="repStatus" class="filter-select">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="PENDING">Chờ tiếp nhận</option>
+                            <option value="RECEIVED">Đã tiếp nhận</option>
+                            <option value="ASSIGNED">Đã phân công</option>
+                            <option value="IN_PROGRESS">Đang xử lý</option>
+                            <option value="WAITING_INFO">Chờ thông tin</option>
+                            <option value="COMPLETED">Hoàn thành</option>
+                            <option value="REJECTED">Từ chối</option>
+                            <option value="CANCELLED">Đã hủy</option>
+                        </select>
+                        <select id="repPriority" class="filter-select">
+                            <option value="">Tất cả ưu tiên</option>
+                            <option value="LOW">Thấp</option>
+                            <option value="MEDIUM">Trung bình</option>
+                            <option value="HIGH">Cao</option>
+                            <option value="URGENT">Khẩn cấp</option>
+                        </select>
+                        <select id="repCategory" class="filter-select">
+                            <option value="">Tất cả danh mục</option>
+                        </select>
+                        <button type="button" class="btn btn-primary btn-sm" id="btnApplyReportFilter">Áp dụng lọc</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI Row -->
+            <div class="kpi-grid" id="reportKpiGrid">
+                <div class="kpi-card kpi-blue"><div class="kpi-value" id="repTotal">—</div><div class="kpi-label">Tổng yêu cầu</div></div>
+                <div class="kpi-card kpi-green"><div class="kpi-value" id="repCompleted">—</div><div class="kpi-label">Đã hoàn thành</div></div>
+                <div class="kpi-card kpi-red"><div class="kpi-value" id="repOverdue">—</div><div class="kpi-label">Quá hạn SLA</div></div>
+                <div class="kpi-card kpi-teal"><div class="kpi-value" id="repAvgHours">—</div><div class="kpi-label">Thời gian xử lý TB (giờ)</div></div>
+                <div class="kpi-card kpi-purple"><div class="kpi-value" id="repSlaRate">—</div><div class="kpi-label">Tỷ lệ tuân thủ SLA</div></div>
+            </div>
+
+            <!-- Time Chart + Table -->
+            <div class="card" style="margin-bottom: var(--space-5);">
+                <div class="card-header"><h2 class="card-title">Xu hướng yêu cầu theo ngày</h2></div>
+                <div class="card-body" id="repTimeChart">Đang tải...</div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h2 class="card-title">Xem trước danh sách yêu cầu (<span id="repPreviewCount">0</span>)</h2></div>
+                <div class="table-responsive">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Mã YC</th>
+                                <th>Tiêu đề</th>
+                                <th>Danh mục</th>
+                                <th>Người gửi</th>
+                                <th>Ưu tiên</th>
+                                <th>Trạng thái</th>
+                                <th>KTV phụ trách</th>
+                                <th>Ngày tạo</th>
+                            </tr>
+                        </thead>
+                        <tbody id="repPreviewBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+        <div th:replace="~{fragments/layout :: footer}"></div>
+    </div>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <div th:replace="~{fragments/layout :: toasts}"></div>
+    <div th:replace="~{fragments/layout :: page-scripts}"></div>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            function buildQuery() {
+                const p = new URLSearchParams();
+                const f = document.getElementById('repFromDate').value;
+                const t = document.getElementById('repToDate').value;
+                const s = document.getElementById('repStatus').value;
+                const pr = document.getElementById('repPriority').value;
+                const c = document.getElementById('repCategory').value;
+                if (f) p.set('fromDate', f);
+                if (t) p.set('toDate', t);
+                if (s) p.set('status', s);
+                if (pr) p.set('priority', pr);
+                if (c) p.set('categoryId', c);
+                return p.toString() ? '?' + p.toString() : '';
+            }
+
+            async function loadCategories() {
+                try {
+                    const r = await fetch('/api/categories');
+                    const d = await r.json();
+                    const sel = document.getElementById('repCategory');
+                    (d.data || []).forEach(c => {
+                        const o = document.createElement('option');
+                        o.value = c.id;
+                        o.textContent = c.name;
+                        sel.appendChild(o);
+                    });
+                } catch (e) {}
+            }
+
+            async function loadReport() {
+                try {
+                    const res = await fetch('/api/reports/summary' + buildQuery());
+                    const json = await res.json();
+                    if (!res.ok || !json.success) throw new Error(json.message || 'Lỗi tải báo cáo');
+                    const d = json.data;
+                    document.getElementById('repTotal').textContent = d.totalRequests ?? 0;
+                    document.getElementById('repCompleted').textContent = d.completedRequests ?? 0;
+                    document.getElementById('repOverdue').textContent = d.overdueCount ?? 0;
+                    document.getElementById('repAvgHours').textContent = (d.avgResolutionHours ?? 0) + 'h';
+                    document.getElementById('repSlaRate').textContent = (d.slaComplianceRate ?? 100) + '%';
+
+                    const entries = Object.entries(d.requestsByDate || {});
+                    const chartEl = document.getElementById('repTimeChart');
+                    if (entries.length === 0) {
+                        chartEl.innerHTML = '<p style="color:var(--text-muted)">Không có dữ liệu trong khoảng thời gian đã chọn.</p>';
+                    } else {
+                        const maxVal = Math.max(...entries.map(e => e[1]), 1);
+                        chartEl.innerHTML = '<div style="display:flex;align-items:flex-end;gap:10px;height:140px;overflow-x:auto;padding-top:16px">' +
+                            entries.map(([day, cnt]) => {
+                                const h = Math.max(Math.round((cnt / maxVal) * 100), 6);
+                                return `<div style="display:flex;flex-direction:column;align-items:center;min-width:52px;flex:1" title="${day}: ${cnt} yêu cầu">
+                                    <span style="font-size:11px;font-weight:600;margin-bottom:4px">${cnt}</span>
+                                    <div style="width:100%;max-width:32px;height:${h}px;background:var(--brand-primary);border-radius:4px 4px 0 0"></div>
+                                    <span style="font-size:10px;color:var(--text-muted);margin-top:6px;white-space:nowrap">${day.slice(0,5)}</span>
+                                </div>`;
+                            }).join('') + '</div>';
+                    }
+
+                    const rows = d.requests || [];
+                    document.getElementById('repPreviewCount').textContent = rows.length;
+                    const tbody = document.getElementById('repPreviewBody');
+                    tbody.innerHTML = rows.length === 0
+                        ? '<tr><td colspan="8" style="text-align:center;color:var(--text-muted)">Không có dữ liệu</td></tr>'
+                        : rows.slice(0, 50).map(r => `<tr>
+                            <td class="col-code">${r.requestCode}</td>
+                            <td class="col-title"><strong>${r.title}</strong></td>
+                            <td>${r.categoryName}</td>
+                            <td>${r.requesterName}</td>
+                            <td><span class="badge badge-gray">${r.priority}</span></td>
+                            <td><span class="badge badge-blue">${r.status}</span></td>
+                            <td>${r.technicianName}</td>
+                            <td>${r.createdAt}</td>
+                        </tr>`).join('');
+                } catch (e) {
+                    if (window.showToast) window.showToast('error', 'Lỗi', e.message);
+                }
+            }
+
+            document.getElementById('btnApplyReportFilter').addEventListener('click', loadReport);
+            document.getElementById('btnExportExcel').addEventListener('click', () => {
+                window.location.href = '/api/reports/export/excel' + buildQuery();
+            });
+            document.getElementById('btnExportPdf').addEventListener('click', () => {
+                window.location.href = '/api/reports/export/pdf' + buildQuery();
+            });
+
+            await loadCategories();
+            await loadReport();
+        });
+    </script>
+</body>
+</html>
