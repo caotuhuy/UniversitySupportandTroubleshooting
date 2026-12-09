@@ -95,4 +95,14 @@ public class HomeController {
     public String adminFeedbacks() {
         return "admin-feedbacks";
     }
+
+    @GetMapping("/admin/technicians")
+    public String adminTechnicians() {
+        return "admin-technicians";
+    }
+
+    @GetMapping("/admin/reports")
+    public String adminReports() {
+        return "admin-reports";
+    }
 }

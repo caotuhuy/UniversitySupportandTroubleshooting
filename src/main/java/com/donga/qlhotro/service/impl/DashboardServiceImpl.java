@@ -67,26 +67,29 @@ public class DashboardServiceImpl implements DashboardService {
             return stats;
         }
 
-        // Trường hợp 2: KỸ THUẬT VIÊN -> Đếm theo nhiệm vụ được phân công
+        // Trường hợp 2: KỸ THUẬT VIÊN -> Chỉ đếm các yêu cầu đang được phân công hiện hành (loại bỏ assignment đã chuyển giao)
         if (currentUser.isPresent() && SecurityUtils.isTechnician() && !SecurityUtils.isAdmin()) {
             Long techId = currentUser.get().getId();
             List<RequestAssignment> myAssignments = requestAssignmentRepository.findByTechnicianId(techId);
             List<SupportRequest> techRequests = myAssignments.stream()
+                    .filter(a -> a.getRequest() != null && requestAssignmentRepository
+                            .findTopByRequestIdOrderByIdDesc(a.getRequest().getId())
+                            .map(latest -> latest.getId().equals(a.getId()))
+                            .orElse(false))
                     .map(RequestAssignment::getRequest)
-                    .filter(java.util.Objects::nonNull)
                     .distinct()
                     .collect(Collectors.toList());
 
             DashboardStatisticsDTO stats = new DashboardStatisticsDTO();
-            stats.setTotalRequests(myAssignments.size());
-            stats.setPendingRequests(myAssignments.stream().filter(a -> a.getRequest() != null && a.getRequest().getStatus() == RequestStatus.ASSIGNED).count());
+            stats.setTotalRequests(techRequests.size());
+            stats.setPendingRequests(0L);
             stats.setReceivedRequests(0L);
-            stats.setAssignedRequests(myAssignments.stream().filter(a -> a.getRequest() != null && a.getRequest().getStatus() == RequestStatus.ASSIGNED).count());
-            stats.setInProgressRequests(myAssignments.stream().filter(a -> a.getRequest() != null && a.getRequest().getStatus() == RequestStatus.IN_PROGRESS).count());
-            stats.setWaitingInfoRequests(myAssignments.stream().filter(a -> a.getRequest() != null && a.getRequest().getStatus() == RequestStatus.WAITING_INFO).count());
-            stats.setCompletedRequests(myAssignments.stream().filter(a -> a.getRequest() != null && a.getRequest().getStatus() == RequestStatus.COMPLETED).count());
+            stats.setAssignedRequests(techRequests.stream().filter(r -> r.getStatus() == RequestStatus.ASSIGNED).count());
+            stats.setInProgressRequests(techRequests.stream().filter(r -> r.getStatus() == RequestStatus.IN_PROGRESS).count());
+            stats.setWaitingInfoRequests(techRequests.stream().filter(r -> r.getStatus() == RequestStatus.WAITING_INFO).count());
+            stats.setCompletedRequests(techRequests.stream().filter(r -> r.getStatus() == RequestStatus.COMPLETED).count());
             stats.setRejectedRequests(0L);
-            stats.setCancelledRequests(myAssignments.stream().filter(a -> a.getRequest() != null && a.getRequest().getStatus() == RequestStatus.CANCELLED).count());
+            stats.setCancelledRequests(techRequests.stream().filter(r -> r.getStatus() == RequestStatus.CANCELLED).count());
 
             populateExtendedMetrics(stats, techRequests);
             return stats;
@@ -108,9 +111,18 @@ public class DashboardServiceImpl implements DashboardService {
 
         populateExtendedMetrics(statistics, allRequests);
 
-        // Thống kê theo kỹ thuật viên từ assignments
-        Map<String, Long> techCount = requestAssignmentRepository.findAll().stream()
-                .filter(a -> a.getTechnician() != null)
+        // Thống kê theo kỹ thuật viên: chỉ tính assignment mới nhất cho mỗi request
+        Map<Long, RequestAssignment> latestByRequest = new HashMap<>();
+        for (RequestAssignment a : requestAssignmentRepository.findAll()) {
+            if (a.getRequest() != null && a.getTechnician() != null) {
+                Long reqId = a.getRequest().getId();
+                RequestAssignment existing = latestByRequest.get(reqId);
+                if (existing == null || (a.getId() != null && existing.getId() != null && a.getId() > existing.getId())) {
+                    latestByRequest.put(reqId, a);
+                }
+            }
+        }
+        Map<String, Long> techCount = latestByRequest.values().stream()
                 .collect(Collectors.groupingBy(
                         a -> a.getTechnician().getFullName() != null ? a.getTechnician().getFullName() : a.getTechnician().getUsername(),
                         Collectors.counting()

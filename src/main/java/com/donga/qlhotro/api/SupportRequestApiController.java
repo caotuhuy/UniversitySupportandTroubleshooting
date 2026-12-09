@@ -8,6 +8,10 @@ import com.donga.qlhotro.enums.Priority;
 import com.donga.qlhotro.enums.RequestStatus;
 import com.donga.qlhotro.service.SupportRequestService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -44,6 +48,27 @@ public class SupportRequestApiController {
     public ResponseEntity<ApiResponse<List<SupportRequestResponseDTO>>> getAllRequests() {
         List<SupportRequestResponseDTO> list = supportRequestService.getAllRequests();
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách yêu cầu hỗ trợ thành công.", list));
+    }
+
+    /**
+     * GET /api/requests/paged
+     * Lấy danh sách yêu cầu hỗ trợ có phân trang, tìm kiếm và lọc phía server.
+     */
+    @GetMapping("/paged")
+    public ResponseEntity<ApiResponse<Page<SupportRequestResponseDTO>>> getRequestsPaged(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt") String sortBy,
+            @RequestParam(defaultValue = "desc") String sortDir,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) RequestStatus status,
+            @RequestParam(required = false) Priority priority) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Sort sort = "asc".equalsIgnoreCase(sortDir) ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
+        Page<SupportRequestResponseDTO> result = supportRequestService.getRequestsPaged(keyword, status, priority, pageable);
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách yêu cầu phân trang thành công.", result));
     }
 
     /**

@@ -216,6 +216,15 @@ document.addEventListener('DOMContentLoaded', () => {
             tdPriority.appendChild(pBadge);
             tr.appendChild(tdPriority);
 
+            // 5.5 Nguồn phân công
+            const tdSource = document.createElement('td');
+            const isAiAuto = item.note && String(item.note).startsWith('[AI_AUTO]');
+            const srcBadge = document.createElement('span');
+            srcBadge.className = isAiAuto ? 'source-badge ai-auto' : 'source-badge admin-manual';
+            srcBadge.textContent = isAiAuto ? 'AI Tự động' : 'Admin Thủ công';
+            tdSource.appendChild(srcBadge);
+            tr.appendChild(tdSource);
+
             // 6. Trạng thái
             const tdStatus = document.createElement('td');
             const sBadge = document.createElement('span');

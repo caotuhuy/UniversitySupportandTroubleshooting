@@ -108,7 +108,22 @@ public class UserServiceImpl implements UserService {
 
         if (request.getRoleIds() != null) {
             Set<Role> roles = new HashSet<>(roleRepository.findAllById(request.getRoleIds()));
+            boolean wasAdmin = user.getRoles().stream()
+                    .anyMatch(r -> r.getName() == com.donga.qlhotro.enums.RoleName.ROLE_ADMIN);
+            boolean willBeAdmin = roles.stream()
+                    .anyMatch(r -> r.getName() == com.donga.qlhotro.enums.RoleName.ROLE_ADMIN);
+            if (wasAdmin && !willBeAdmin) {
+                ensureNotLastActiveAdmin(id);
+            }
             user.setRoles(roles);
+        }
+
+        if (request.getStatus() == UserStatus.LOCKED || request.getStatus() == UserStatus.INACTIVE) {
+            boolean isAdmin = user.getRoles().stream()
+                    .anyMatch(r -> r.getName() == com.donga.qlhotro.enums.RoleName.ROLE_ADMIN);
+            if (isAdmin) {
+                ensureNotLastActiveAdmin(id);
+            }
         }
 
         User updated = userRepository.save(user);
@@ -118,10 +133,14 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional
     public void deleteUser(Long id) {
-        if (!userRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Người dùng", "id", id);
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "id", id));
+        boolean isAdmin = user.getRoles().stream()
+                .anyMatch(r -> r.getName() == com.donga.qlhotro.enums.RoleName.ROLE_ADMIN);
+        if (isAdmin) {
+            ensureNotLastActiveAdmin(id);
         }
-        userRepository.deleteById(id);
+        userRepository.delete(user);
     }
 
     @Override
@@ -129,8 +148,25 @@ public class UserServiceImpl implements UserService {
     public UserResponseDTO lockUser(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "id", id));
+        boolean isAdmin = user.getRoles().stream()
+                .anyMatch(r -> r.getName() == com.donga.qlhotro.enums.RoleName.ROLE_ADMIN);
+        if (isAdmin) {
+            ensureNotLastActiveAdmin(id);
+        }
         user.setStatus(UserStatus.LOCKED);
         return mapToResponseDTO(userRepository.save(user));
+    }
+
+    private void ensureNotLastActiveAdmin(Long targetUserId) {
+        long otherActiveAdmins = userRepository.findAll().stream()
+                .filter(u -> !u.getId().equals(targetUserId))
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .filter(u -> u.getRoles() != null && u.getRoles().stream()
+                        .anyMatch(r -> r.getName() == com.donga.qlhotro.enums.RoleName.ROLE_ADMIN))
+                .count();
+        if (otherActiveAdmins == 0) {
+            throw new IllegalArgumentException("Không thể khóa, xóa hoặc thu hồi quyền của Quản trị viên hoạt động cuối cùng.");
+        }
     }
 
     @Override

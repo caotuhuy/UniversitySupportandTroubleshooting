@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let filteredRequests = [];
     let technicians = [];
     let categories = [];
+    let assignmentSources = {};
     let currentFilter = 'PENDING';
     let currentTargetRequestId = null;
     let isReassignMode = false;
@@ -25,6 +26,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const adminSearchInput = document.getElementById('adminSearchInput');
     const adminPriorityFilter = document.getElementById('adminPriorityFilter');
     const adminCategoryFilter = document.getElementById('adminCategoryFilter');
+    const adminSourceFilter = document.getElementById('adminSourceFilter');
+    const adminTimeFilter = document.getElementById('adminTimeFilter');
     const btnRefresh = document.getElementById('btnRefreshAdminRequests');
 
     // KPI Elements
@@ -130,6 +133,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const keyword = (adminSearchInput?.value || '').trim().toLowerCase();
         const priorityVal = adminPriorityFilter?.value || '';
         const categoryVal = adminCategoryFilter?.value || '';
+        const sourceVal = adminSourceFilter?.value || '';
+        const timeVal = adminTimeFilter?.value || '';
+        const now = new Date();
 
         filteredRequests = allRequests.filter(req => {
             // Chip filter
@@ -143,6 +149,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Category select
             if (categoryVal && (!req.category || String(req.category.id) !== categoryVal)) return false;
+
+            // Source select
+            if (sourceVal) {
+                const src = assignmentSources[req.id] || 'PENDING_MANUAL';
+                if (src !== sourceVal) return false;
+            }
+
+            // Time filter
+            if (timeVal && req.createdAt) {
+                const created = new Date(req.createdAt);
+                if (!Number.isNaN(created.getTime())) {
+                    if (timeVal === 'TODAY') {
+                        if (created.toDateString() !== now.toDateString()) return false;
+                    } else if (timeVal === '7D') {
+                        if ((now - created) > 7 * 24 * 60 * 60 * 1000) return false;
+                    } else if (timeVal === '30D') {
+                        if ((now - created) > 30 * 24 * 60 * 60 * 1000) return false;
+                    }
+                }
+            }
 
             // Keyword search
             if (keyword) {
@@ -229,6 +255,22 @@ document.addEventListener('DOMContentLoaded', () => {
             tdPriority.appendChild(pBadge);
             tr.appendChild(tdPriority);
 
+            // 5.5 Nguồn phân công
+            const tdSource = document.createElement('td');
+            const srcKey = assignmentSources[req.id] || 'PENDING_MANUAL';
+            const srcBadge = document.createElement('span');
+            const srcMap = {
+                AI_AUTO: { cls: 'ai-auto', text: 'AI đã phân công' },
+                ADMIN_MANUAL: { cls: 'admin-manual', text: 'Admin phân công' },
+                PENDING_MANUAL: { cls: 'pending-manual', text: 'Chờ phân công' },
+                AI_FAILED: { cls: 'ai-failed', text: 'AI thất bại' }
+            };
+            const srcMeta = srcMap[srcKey] || srcMap.PENDING_MANUAL;
+            srcBadge.className = `source-badge ${srcMeta.cls}`;
+            srcBadge.textContent = srcMeta.text;
+            tdSource.appendChild(srcBadge);
+            tr.appendChild(tdSource);
+
             // 6. Trạng thái
             const tdStatus = document.createElement('td');
             const sBadge = document.createElement('span');
@@ -264,6 +306,13 @@ document.addEventListener('DOMContentLoaded', () => {
             group.className = 'btn-action-group';
 
             if (req.status === 'PENDING') {
+                const btnSmart = document.createElement('button');
+                btnSmart.type = 'button';
+                btnSmart.className = 'btn-action-sm btn-classify';
+                btnSmart.textContent = 'Phân tích AI';
+                btnSmart.addEventListener('click', () => handleSmartProcess(req.id, btnSmart));
+                group.appendChild(btnSmart);
+
                 const btnReceive = document.createElement('button');
                 btnReceive.type = 'button';
                 btnReceive.className = 'btn-action-sm btn-receive';
@@ -402,13 +451,67 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     };
 
-    // Assign / Reassign Modal
-    const openAssignModal = (requestId, isReassign) => {
+    // Smart Process AI trigger for Admin
+    const handleSmartProcess = async (requestId, btnEl) => {
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = 'Đang AI...';
+        }
+        try {
+            const res = await fetch(`/api/smart-requests/${requestId}/process`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+            });
+            const payload = await res.json();
+            if (!res.ok || !payload.success) throw new Error(payload.message || 'Phân tích AI thất bại');
+            const data = payload.data || {};
+            if (data.assignmentSource === 'AI_AUTO') {
+                if (window.showToast) window.showToast('success', 'AI tự động phân công', `Đã giao cho ${data.recommendedTechnicianName || 'KTV phù hợp'}.`);
+            } else {
+                if (window.showToast) window.showToast('warning', 'Chuyển phân công thủ công', data.fallbackReason || 'AI không đủ điều kiện tự phân công.');
+            }
+            loadData();
+        } catch (e) {
+            if (window.showToast) window.showToast('error', 'Lỗi AI', e.message);
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.textContent = 'Phân tích AI';
+            }
+        }
+    };
+
+    // Assign / Reassign Modal (enriched with Technician Scoring & Workload)
+    const openAssignModal = async (requestId, isReassign) => {
         currentTargetRequestId = requestId;
         isReassignMode = isReassign;
         assignModalTitle.textContent = isReassign ? 'Tái phân công kỹ thuật viên' : 'Phân công kỹ thuật viên';
         btnAssignModalSubmit.textContent = isReassign ? 'Xác nhận đổi KTV' : 'Xác nhận phân công';
         assignNoteInput.value = '';
+
+        techSelect.innerHTML = '<option value="">-- Đang chấm điểm kỹ thuật viên... --</option>';
+        assignModal.hidden = false;
+
+        try {
+            const scoreRes = await fetch(`/api/smart-requests/technicians/scores?requestId=${encodeURIComponent(requestId)}`, {
+                headers: { Accept: 'application/json' }
+            });
+            const scorePayload = await scoreRes.json();
+            if (scoreRes.ok && scorePayload.success && Array.isArray(scorePayload.data) && scorePayload.data.length > 0) {
+                techSelect.innerHTML = '<option value="">-- Chọn kỹ thuật viên phụ trách --</option>';
+                scorePayload.data.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.technicianId;
+                    const statusTxt = t.eligible
+                        ? `Điểm: ${t.totalScore} | Đang xử lý: ${t.activeWorkload}/${t.maxWorkload}`
+                        : `Không khả dụng: ${t.ineligibleReason}`;
+                    opt.textContent = `${t.fullName} (${t.username}) — ${statusTxt}`;
+                    if (!t.eligible) opt.disabled = true;
+                    techSelect.appendChild(opt);
+                });
+                return;
+            }
+        } catch (ignored) {
+        }
 
         techSelect.innerHTML = '<option value="">-- Chọn kỹ thuật viên phụ trách --</option>';
         technicians.forEach(t => {
@@ -417,8 +520,6 @@ document.addEventListener('DOMContentLoaded', () => {
             opt.textContent = `${t.fullName} (${t.username})${t.phone ? ' - SĐT: ' + t.phone : ''}`;
             techSelect.appendChild(opt);
         });
-
-        assignModal.hidden = false;
     };
 
     btnAssignModalSubmit.addEventListener('click', async () => {
@@ -630,6 +731,35 @@ document.addEventListener('DOMContentLoaded', () => {
                 const rData = await reqRes.json();
                 if (rData.success && Array.isArray(rData.data)) {
                     allRequests = rData.data;
+
+                    // Load Smart Request Dashboard + Assignment Sources in parallel
+                    try {
+                        const ids = allRequests.map(r => r.id).filter(Boolean).join(',');
+                        const [dashRes, srcRes] = await Promise.all([
+                            fetch('/api/smart-requests/dashboard', { headers: { Accept: 'application/json' } }),
+                            ids ? fetch(`/api/smart-requests/sources?ids=${encodeURIComponent(ids)}`, { headers: { Accept: 'application/json' } }) : Promise.resolve(null)
+                        ]);
+                        if (dashRes && dashRes.ok) {
+                            const dJson = await dashRes.json();
+                            const d = dJson?.data || {};
+                            const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+                            setTxt('smartTotalAnalyzed', d.totalAnalyzed ?? 0);
+                            setTxt('smartAiAuto', d.aiAutoAssigned ?? 0);
+                            setTxt('smartManualFallback', d.manualFallback ?? 0);
+                            setTxt('smartAutoRate', `${d.autoAssignmentRate ?? 0}%`);
+                            setTxt('smartPendingAssign', d.pendingAssignment ?? 0);
+                            setTxt('smartAiFailed', d.aiFailed ?? 0);
+                        }
+                        if (srcRes && srcRes.ok) {
+                            const sJson = await srcRes.json();
+                            if (sJson?.success && sJson.data) {
+                                assignmentSources = sJson.data;
+                            }
+                        }
+                    } catch (smartErr) {
+                        console.warn('Smart dashboard load warning:', smartErr);
+                    }
+
                     updateCounts();
                     applyFilters();
                 }
@@ -654,6 +784,8 @@ document.addEventListener('DOMContentLoaded', () => {
     adminSearchInput?.addEventListener('input', applyFilters);
     adminPriorityFilter?.addEventListener('change', applyFilters);
     adminCategoryFilter?.addEventListener('change', applyFilters);
+    adminSourceFilter?.addEventListener('change', applyFilters);
+    adminTimeFilter?.addEventListener('change', applyFilters);
     btnRefresh?.addEventListener('click', loadData);
 
     loadData();

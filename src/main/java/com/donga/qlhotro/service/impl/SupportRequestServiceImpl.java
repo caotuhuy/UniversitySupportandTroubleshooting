@@ -85,26 +85,51 @@ public class SupportRequestServiceImpl implements SupportRequestService {
         Optional<User> currentUser = SecurityUtils.getCurrentUser(userRepository);
         // Nếu là Sinh viên, chỉ được xem các request của chính mình
         if (currentUser.isPresent() && SecurityUtils.isStudent() && !SecurityUtils.isAdmin() && !SecurityUtils.isTechnician()) {
-            return supportRequestRepository.findByRequesterId(currentUser.get().getId()).stream()
-                    .map(this::mapToResponseDTO)
-                    .collect(Collectors.toList());
+            return mapListToResponseDTOs(supportRequestRepository.findByRequesterId(currentUser.get().getId()));
         }
 
-        // Nếu là Kỹ thuật viên (và không phải Admin), chỉ xem các request được phân công
+        // Nếu là Kỹ thuật viên (và không phải Admin), chỉ xem các request đang được phân công hiện hành
         if (currentUser.isPresent() && SecurityUtils.isTechnician() && !SecurityUtils.isAdmin()) {
             Long techId = currentUser.get().getId();
             List<RequestAssignment> assignments = requestAssignmentRepository.findByTechnicianId(techId);
-            return assignments.stream()
+            List<SupportRequest> activeRequests = assignments.stream()
+                    .filter(a -> a.getRequest() != null && isCurrentTechnician(a.getRequest().getId(), techId))
                     .map(RequestAssignment::getRequest)
-                    .filter(java.util.Objects::nonNull)
                     .distinct()
-                    .map(this::mapToResponseDTO)
                     .collect(Collectors.toList());
+            return mapListToResponseDTOs(activeRequests);
         }
 
-        return supportRequestRepository.findAll().stream()
-                .map(this::mapToResponseDTO)
-                .collect(Collectors.toList());
+        return mapListToResponseDTOs(supportRequestRepository.findAll());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<SupportRequestResponseDTO> getRequestsPaged(
+            String keyword, RequestStatus status, Priority priority, org.springframework.data.domain.Pageable pageable) {
+        Optional<User> currentUser = SecurityUtils.getCurrentUser(userRepository);
+
+        org.springframework.data.domain.Page<SupportRequest> pageResult;
+        if (currentUser.isPresent() && SecurityUtils.isStudent() && !SecurityUtils.isAdmin() && !SecurityUtils.isTechnician()) {
+            pageResult = supportRequestRepository.findWithFilters(
+                    currentUser.get().getId(), status, priority, keyword, pageable);
+        } else if (currentUser.isPresent() && SecurityUtils.isTechnician() && !SecurityUtils.isAdmin()) {
+            Long techId = currentUser.get().getId();
+            java.util.Set<Long> assignedIds = requestAssignmentRepository.findByTechnicianId(techId).stream()
+                    .filter(a -> a.getRequest() != null && isCurrentTechnician(a.getRequest().getId(), techId))
+                    .map(a -> a.getRequest().getId())
+                    .collect(Collectors.toSet());
+            if (assignedIds.isEmpty()) {
+                return org.springframework.data.domain.Page.empty(pageable);
+            }
+            pageResult = supportRequestRepository.findByIdsWithFilters(
+                    assignedIds, status, priority, keyword, pageable);
+        } else {
+            pageResult = supportRequestRepository.findWithFilters(null, status, priority, keyword, pageable);
+        }
+
+        List<SupportRequestResponseDTO> dtos = mapListToResponseDTOs(pageResult.getContent());
+        return new org.springframework.data.domain.PageImpl<>(dtos, pageable, pageResult.getTotalElements());
     }
 
     @Override
@@ -150,7 +175,7 @@ public class SupportRequestServiceImpl implements SupportRequestService {
         }
 
         SupportRequest request = new SupportRequest();
-        request.setRequestCode("REQ-" + System.currentTimeMillis() % 1000000);
+        request.setRequestCode(generateUniqueRequestCode());
         request.setTitle(requestDTO.getTitle());
         request.setDescription(requestDTO.getDescription());
         request.setCategory(category);
@@ -186,11 +211,15 @@ public class SupportRequestServiceImpl implements SupportRequestService {
         SupportRequest request = supportRequestRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Yêu cầu hỗ trợ", "id", id));
 
-        // Kiểm tra quyền sửa: Sinh viên chỉ sửa được request của mình
+        // Kiểm tra quyền sửa: Chỉ Admin hoặc người gửi yêu cầu (requester) mới được chỉnh sửa nội dung gốc
         Optional<User> currentUser = SecurityUtils.getCurrentUser(userRepository);
-        if (currentUser.isPresent() && SecurityUtils.isStudent() && !SecurityUtils.isAdmin()) {
-            if (request.getRequester() != null && !request.getRequester().getId().equals(currentUser.get().getId())) {
-                throw new AccessDeniedException("Bạn không có quyền chỉnh sửa yêu cầu của người khác.");
+        if (currentUser.isPresent() && !SecurityUtils.isAdmin()) {
+            if (request.getRequester() == null || !request.getRequester().getId().equals(currentUser.get().getId())) {
+                throw new AccessDeniedException("Bạn không có quyền chỉnh sửa nội dung yêu cầu của người khác.");
+            }
+            if (request.getStatus() != RequestStatus.PENDING && request.getStatus() != RequestStatus.WAITING_INFO) {
+                throw new InvalidStatusTransitionException(
+                        "Chỉ có thể chỉnh sửa yêu cầu khi đang ở trạng thái Chờ tiếp nhận hoặc Chờ thông tin.");
             }
         }
 
@@ -264,12 +293,12 @@ public class SupportRequestServiceImpl implements SupportRequestService {
                     .collect(Collectors.toList());
         }
 
-        // Nếu là Kỹ thuật viên, lọc chỉ thấy yêu cầu mình được phân công
+        // Nếu là Kỹ thuật viên, lọc chỉ thấy yêu cầu mình đang được phân công hiện hành
         if (currentUser.isPresent() && SecurityUtils.isTechnician() && !SecurityUtils.isAdmin()) {
             Long techId = currentUser.get().getId();
             java.util.Set<Long> assignedIds = requestAssignmentRepository.findByTechnicianId(techId).stream()
-                    .map(a -> a.getRequest() != null ? a.getRequest().getId() : null)
-                    .filter(java.util.Objects::nonNull)
+                    .filter(a -> a.getRequest() != null && isCurrentTechnician(a.getRequest().getId(), techId))
+                    .map(a -> a.getRequest().getId())
                     .collect(Collectors.toSet());
             return list.stream()
                     .filter(r -> assignedIds.contains(r.getId()))
@@ -299,8 +328,8 @@ public class SupportRequestServiceImpl implements SupportRequestService {
         if (currentUser.isPresent() && SecurityUtils.isTechnician() && !SecurityUtils.isAdmin()) {
             Long techId = currentUser.get().getId();
             java.util.Set<Long> assignedIds = requestAssignmentRepository.findByTechnicianId(techId).stream()
-                    .map(a -> a.getRequest() != null ? a.getRequest().getId() : null)
-                    .filter(java.util.Objects::nonNull)
+                    .filter(a -> a.getRequest() != null && isCurrentTechnician(a.getRequest().getId(), techId))
+                    .map(a -> a.getRequest().getId())
                     .collect(Collectors.toSet());
             return list.stream()
                     .filter(r -> assignedIds.contains(r.getId()))
@@ -330,8 +359,8 @@ public class SupportRequestServiceImpl implements SupportRequestService {
         if (currentUser.isPresent() && SecurityUtils.isTechnician() && !SecurityUtils.isAdmin()) {
             Long techId = currentUser.get().getId();
             java.util.Set<Long> assignedIds = requestAssignmentRepository.findByTechnicianId(techId).stream()
-                    .map(a -> a.getRequest() != null ? a.getRequest().getId() : null)
-                    .filter(java.util.Objects::nonNull)
+                    .filter(a -> a.getRequest() != null && isCurrentTechnician(a.getRequest().getId(), techId))
+                    .map(a -> a.getRequest().getId())
                     .collect(Collectors.toSet());
             return list.stream()
                     .filter(r -> assignedIds.contains(r.getId()))
@@ -443,9 +472,9 @@ public class SupportRequestServiceImpl implements SupportRequestService {
         User user = currentUser.orElseGet(() -> userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "id", userId)));
 
-        // Nếu là Sinh viên, kiểm tra ownership
-        if (currentUser.isPresent() && SecurityUtils.isStudent() && !SecurityUtils.isAdmin()) {
-            if (request.getRequester() != null && !request.getRequester().getId().equals(currentUser.get().getId())) {
+        // Chỉ Admin hoặc chính người gửi yêu cầu (requester) mới có quyền hủy
+        if (currentUser.isPresent() && !SecurityUtils.isAdmin()) {
+            if (request.getRequester() == null || !request.getRequester().getId().equals(currentUser.get().getId())) {
                 throw new AccessDeniedException("Bạn không có quyền hủy yêu cầu của người khác.");
             }
         }
@@ -743,10 +772,13 @@ public class SupportRequestServiceImpl implements SupportRequestService {
         User user = currentUser.orElseGet(() -> userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "id", userId)));
 
-        // Nếu là Sinh viên, kiểm tra ownership
-        if (currentUser.isPresent() && SecurityUtils.isStudent() && !SecurityUtils.isAdmin()) {
-            if (request.getRequester() != null && !request.getRequester().getId().equals(currentUser.get().getId())) {
-                throw new AccessDeniedException("Bạn không có quyền thao tác trên yêu cầu này.");
+        // Chỉ Admin, người gửi yêu cầu hoặc Kỹ thuật viên đang phụ trách hiện hành mới được resume
+        if (currentUser.isPresent() && !SecurityUtils.isAdmin()) {
+            Long uid = currentUser.get().getId();
+            boolean isRequester = request.getRequester() != null && request.getRequester().getId().equals(uid);
+            boolean isAssignedTech = SecurityUtils.isTechnician() && isCurrentTechnician(id, uid);
+            if (!isRequester && !isAssignedTech) {
+                throw new AccessDeniedException("Bạn không có quyền tiếp tục xử lý yêu cầu này.");
             }
         }
 
@@ -864,15 +896,34 @@ public class SupportRequestServiceImpl implements SupportRequestService {
     // HELPER — KIỂM TRA BẢO MẬT & ASSIGNMENT
     // =========================================================================
 
+    private boolean isCurrentTechnician(Long requestId, Long technicianId) {
+        if (requestId == null || technicianId == null) {
+            return false;
+        }
+        return requestAssignmentRepository.findTopByRequestIdOrderByIdDesc(requestId)
+                .map(latest -> latest.getTechnician() != null && latest.getTechnician().getId().equals(technicianId))
+                .orElse(false);
+    }
+
+    private String generateUniqueRequestCode() {
+        String datePart = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+        java.util.concurrent.ThreadLocalRandom random = java.util.concurrent.ThreadLocalRandom.current();
+        for (int attempt = 0; attempt < 10; attempt++) {
+            int suffix = random.nextInt(1000, 10000);
+            String candidate = "REQ-" + datePart + "-" + suffix;
+            if (supportRequestRepository.findByRequestCode(candidate).isEmpty()) {
+                return candidate;
+            }
+        }
+        return "REQ-" + datePart + "-" + java.util.UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    }
+
     private void checkTechnicianAssignment(Long requestId, Long technicianId) {
         if (SecurityUtils.isAdmin()) {
             return; // Admin có toàn quyền
         }
-        List<RequestAssignment> assignments = requestAssignmentRepository.findByRequestId(requestId);
-        boolean isAssigned = assignments.stream()
-                .anyMatch(a -> a.getTechnician() != null && a.getTechnician().getId().equals(technicianId));
-        if (!isAssigned) {
-            throw new AccessDeniedException("Kỹ thuật viên không được phân công xử lý yêu cầu này.");
+        if (!isCurrentTechnician(requestId, technicianId)) {
+            throw new AccessDeniedException("Kỹ thuật viên không được phân công xử lý hiện hành cho yêu cầu này.");
         }
     }
 
@@ -914,7 +965,53 @@ public class SupportRequestServiceImpl implements SupportRequestService {
         requestHistoryRepository.save(history);
     }
 
+    private List<SupportRequestResponseDTO> mapListToResponseDTOs(List<SupportRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<Long> reqIds = requests.stream()
+                .map(SupportRequest::getId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toList());
+
+        java.util.Map<Long, RequestAssignment> latestAssignmentByReqId = new java.util.HashMap<>();
+        if (!reqIds.isEmpty()) {
+            for (RequestAssignment a : requestAssignmentRepository.findByRequestIdIn(reqIds)) {
+                if (a.getRequest() != null) {
+                    Long rId = a.getRequest().getId();
+                    RequestAssignment existing = latestAssignmentByReqId.get(rId);
+                    if (existing == null || (a.getId() != null && existing.getId() != null && a.getId() > existing.getId())) {
+                        latestAssignmentByReqId.put(rId, a);
+                    }
+                }
+            }
+        }
+
+        java.util.Map<Priority, com.donga.qlhotro.entity.SlaConfig> slaMap = slaConfigRepository.findAll().stream()
+                .collect(Collectors.toMap(com.donga.qlhotro.entity.SlaConfig::getPriority, s -> s, (a, b) -> a));
+
+        return requests.stream()
+                .map(req -> mapToResponseDTO(req, latestAssignmentByReqId.get(req.getId()), slaMap.get(req.getPriority())))
+                .collect(Collectors.toList());
+    }
+
     private SupportRequestResponseDTO mapToResponseDTO(SupportRequest request) {
+        RequestAssignment latest = null;
+        try {
+            latest = requestAssignmentRepository.findTopByRequestIdOrderByIdDesc(request.getId()).orElse(null);
+        } catch (Exception ignored) {
+        }
+        com.donga.qlhotro.entity.SlaConfig sla = null;
+        if (request.getPriority() != null) {
+            try {
+                sla = slaConfigRepository.findByPriority(request.getPriority()).orElse(null);
+            } catch (Exception ignored) {
+            }
+        }
+        return mapToResponseDTO(request, latest, sla);
+    }
+
+    private SupportRequestResponseDTO mapToResponseDTO(SupportRequest request, RequestAssignment latestAssignment, com.donga.qlhotro.entity.SlaConfig sla) {
         SupportRequestResponseDTO dto = new SupportRequestResponseDTO();
         dto.setId(request.getId());
         dto.setRequestCode(request.getRequestCode());
@@ -974,64 +1071,50 @@ public class SupportRequestServiceImpl implements SupportRequestService {
             dto.setDevice(dDto);
         }
 
-        // Lấy thông tin Kỹ thuật viên phụ trách gần nhất
-        try {
-            List<RequestAssignment> assignments = requestAssignmentRepository.findByRequestId(request.getId());
-            if (assignments != null && !assignments.isEmpty()) {
-                RequestAssignment latest = assignments.get(assignments.size() - 1);
-                if (latest.getTechnician() != null) {
-                    User t = latest.getTechnician();
-                    UserResponseDTO tDto = new UserResponseDTO();
-                    tDto.setId(t.getId());
-                    tDto.setUsername(t.getUsername());
-                    tDto.setFullName(t.getFullName());
-                    tDto.setEmail(t.getEmail());
-                    tDto.setPhone(t.getPhone());
-                    dto.setCurrentTechnician(tDto);
-                }
-            }
-        } catch (Exception ignored) {
+        // Lấy thông tin Kỹ thuật viên phụ trách gần nhất (đã preload khi gọi từ list)
+        if (latestAssignment != null && latestAssignment.getTechnician() != null) {
+            User t = latestAssignment.getTechnician();
+            UserResponseDTO tDto = new UserResponseDTO();
+            tDto.setId(t.getId());
+            tDto.setUsername(t.getUsername());
+            tDto.setFullName(t.getFullName());
+            tDto.setEmail(t.getEmail());
+            tDto.setPhone(t.getPhone());
+            dto.setCurrentTechnician(tDto);
         }
 
         // Tính toán hạn định thời gian theo SLA (SLA Tracking & Overdue Calculation)
-        if (request.getPriority() != null && request.getCreatedAt() != null) {
-            try {
-                slaConfigRepository.findByPriority(request.getPriority()).ifPresent(sla -> {
-                    if (sla.getResolutionTime() != null && sla.getResolutionTime() > 0) {
-                        LocalDateTime deadline = request.getCreatedAt().plusHours(sla.getResolutionTime());
-                        dto.setResolutionDeadline(deadline);
+        if (sla != null && request.getCreatedAt() != null && sla.getResolutionTime() != null && sla.getResolutionTime() > 0) {
+            LocalDateTime deadline = request.getCreatedAt().plusHours(sla.getResolutionTime());
+            dto.setResolutionDeadline(deadline);
 
-                        boolean isTerminal = (request.getStatus() == RequestStatus.CANCELLED || request.getStatus() == RequestStatus.REJECTED);
-                        if (isTerminal) {
-                            dto.setIsOverdue(false);
-                            dto.setSlaStatus("TERMINATED");
-                            dto.setSlaStatusText("Đã đóng");
-                        } else {
-                            LocalDateTime compareTime = (request.getStatus() == RequestStatus.COMPLETED && request.getCompletedAt() != null)
-                                    ? request.getCompletedAt()
-                                    : LocalDateTime.now();
+            boolean isTerminal = (request.getStatus() == RequestStatus.CANCELLED || request.getStatus() == RequestStatus.REJECTED);
+            if (isTerminal) {
+                dto.setIsOverdue(false);
+                dto.setSlaStatus("TERMINATED");
+                dto.setSlaStatusText("Đã đóng");
+            } else {
+                LocalDateTime compareTime = (request.getStatus() == RequestStatus.COMPLETED && request.getCompletedAt() != null)
+                        ? request.getCompletedAt()
+                        : LocalDateTime.now();
 
-                            if (compareTime.isAfter(deadline)) {
-                                dto.setIsOverdue(true);
-                                dto.setSlaStatus("OVERDUE");
-                                dto.setSlaStatusText("Quá hạn");
-                            } else {
-                                int warnHours = (sla.getWarningTime() != null) ? sla.getWarningTime() : 2;
-                                LocalDateTime warnThreshold = deadline.minusHours(warnHours);
-                                if (compareTime.isAfter(warnThreshold)) {
-                                    dto.setIsOverdue(false);
-                                    dto.setSlaStatus("WARNING");
-                                    dto.setSlaStatusText("Sắp quá hạn");
-                                } else {
-                                    dto.setIsOverdue(false);
-                                    dto.setSlaStatus("ON_TIME");
-                                    dto.setSlaStatusText("Trong hạn");
-                                }
-                            }
-                        }
+                if (compareTime.isAfter(deadline)) {
+                    dto.setIsOverdue(true);
+                    dto.setSlaStatus("OVERDUE");
+                    dto.setSlaStatusText("Quá hạn");
+                } else {
+                    int warnHours = (sla.getWarningTime() != null) ? sla.getWarningTime() : 2;
+                    LocalDateTime warnThreshold = deadline.minusHours(warnHours);
+                    if (compareTime.isAfter(warnThreshold)) {
+                        dto.setIsOverdue(false);
+                        dto.setSlaStatus("WARNING");
+                        dto.setSlaStatusText("Sắp quá hạn");
+                    } else {
+                        dto.setIsOverdue(false);
+                        dto.setSlaStatus("ON_TIME");
+                        dto.setSlaStatusText("Trong hạn");
                     }
-                });
-            } catch (Exception ignored) {
+                }
             }
         }
 

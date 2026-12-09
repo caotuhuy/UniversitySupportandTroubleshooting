@@ -5,11 +5,14 @@ import com.donga.qlhotro.dto.SupportRequestResponseDTO;
 import com.donga.qlhotro.dto.SupportRequestUpdateDTO;
 import com.donga.qlhotro.enums.Priority;
 import com.donga.qlhotro.enums.RequestStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
 public interface SupportRequestService {
     List<SupportRequestResponseDTO> getAllRequests();
+    Page<SupportRequestResponseDTO> getRequestsPaged(String keyword, RequestStatus status, Priority priority, Pageable pageable);
     SupportRequestResponseDTO getRequestById(Long id);
     SupportRequestResponseDTO createRequest(SupportRequestCreateDTO request);
     SupportRequestResponseDTO updateRequest(Long id, SupportRequestUpdateDTO request);

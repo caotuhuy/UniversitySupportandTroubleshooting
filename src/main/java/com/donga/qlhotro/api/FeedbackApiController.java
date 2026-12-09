@@ -76,10 +76,9 @@ public class FeedbackApiController {
      */
     @GetMapping("/feedbacks/user/{userId}")
     public ResponseEntity<ApiResponse<List<FeedbackResponseDTO>>> getFeedbackByUser(@PathVariable Long userId) {
-        // Nếu là sinh viên, chỉ được xem feedback của chính mình
         Optional<User> currentUser = SecurityUtils.getCurrentUser(userRepository);
-        if (currentUser.isPresent() && SecurityUtils.isStudent() && !currentUser.get().getId().equals(userId)) {
-            userId = currentUser.get().getId();
+        if (currentUser.isPresent() && !SecurityUtils.isAdmin() && !currentUser.get().getId().equals(userId)) {
+            throw new org.springframework.security.access.AccessDeniedException("Bạn không có quyền xem đánh giá của người dùng khác.");
         }
 
         List<FeedbackResponseDTO> feedbacks = feedbackService.getFeedbackByUser(userId);
