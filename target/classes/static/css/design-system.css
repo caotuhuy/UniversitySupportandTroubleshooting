@@ -1390,3 +1390,127 @@ select.form-control {
     .modal-card { max-width: 100%; border-radius: var(--radius-md) var(--radius-md) 0 0; }
     .modal-backdrop { align-items: flex-end; padding: 0; }
 }
+
+/* ============================================================
+   22. SMART REQUEST MODULE STYLES
+   ============================================================ */
+.smart-panel {
+    background: #ffffff;
+    border: 1px solid #bfdbfe;
+    border-radius: var(--radius-lg, 12px);
+    box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.08);
+    overflow: hidden;
+    margin-bottom: var(--space-5, 20px);
+}
+.smart-panel-header {
+    background: linear-gradient(135deg, #0f1f3d 0%, #1d4ed8 100%);
+    color: #ffffff;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.smart-panel-title {
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.smart-panel-body {
+    padding: 20px;
+    background: #f8fafc;
+}
+.smart-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.smart-step-item {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.875rem;
+    color: #64748b;
+    transition: all 0.2s ease;
+}
+.smart-step-item.active {
+    border-color: #2563eb;
+    color: #1d4ed8;
+    background: #eff6ff;
+    font-weight: 600;
+}
+.smart-step-item.done {
+    border-color: #10b981;
+    color: #065f46;
+    background: #ecfdf5;
+    font-weight: 600;
+}
+.smart-step-item.warn {
+    border-color: #f59e0b;
+    color: #92400e;
+    background: #fffbeb;
+    font-weight: 600;
+}
+.source-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.source-badge.ai-auto { background: #dbeafe; color: #1d4ed8; }
+.source-badge.admin-manual { background: #e0e7ff; color: #3730a3; }
+.source-badge.pending-manual { background: #fef3c7; color: #92400e; }
+.source-badge.ai-failed { background: #fee2e2; color: #b91c1c; }
+
+.smart-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin-bottom: var(--space-5, 20px);
+}
+.smart-kpi-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 3px solid #2563eb;
+    border-radius: 8px;
+    padding: 12px 14px;
+}
+.smart-kpi-box.success { border-left-color: #10b981; }
+.smart-kpi-box.warning { border-left-color: #f59e0b; }
+.smart-kpi-box.danger { border-left-color: #ef4444; }
+.smart-kpi-num {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #0f1f3d;
+    line-height: 1.2;
+}
+.smart-kpi-txt {
+    font-size: 0.75rem;
+    color: #64748b;
+    margin-top: 4px;
+}
+.ai-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+@media (max-width: 1024px) {
+    .smart-kpi-strip { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 768px) {
+    .smart-steps { grid-template-columns: 1fr; }
+    .smart-kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .ai-meta-grid { grid-template-columns: 1fr; }
+}

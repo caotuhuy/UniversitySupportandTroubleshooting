@@ -1,0 +1,935 @@
+-- =========================================================
+-- DATABASE: HỆ THỐNG QUẢN LÝ YÊU CẦU HỖ TRỢ VÀ XỬ LÝ SỰ CỐ
+-- Công nghệ: MySQL / XAMPP
+-- =========================================================
+
+DROP DATABASE IF EXISTS qlhotrotruonghoc;
+
+CREATE DATABASE qlhotrotruonghoc
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+USE qlhotrotruonghoc;
+
+
+-- =========================================================
+-- 1. BẢNG ROLES
+-- Quản lý vai trò
+-- =========================================================
+
+CREATE TABLE roles (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(50) NOT NULL UNIQUE,
+    description VARCHAR(255)
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 2. BẢNG USERS
+-- Quản lý người dùng
+-- =========================================================
+
+CREATE TABLE users (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    username VARCHAR(50) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+
+    full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    phone VARCHAR(20),
+
+    student_code VARCHAR(30) UNIQUE,
+    employee_code VARCHAR(30) UNIQUE,
+
+    status ENUM('ACTIVE', 'LOCKED', 'INACTIVE')
+        NOT NULL DEFAULT 'ACTIVE',
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 3. BẢNG USER_ROLES
+-- Quan hệ nhiều-nhiều giữa USERS và ROLES
+-- =========================================================
+
+CREATE TABLE user_roles (
+    user_id BIGINT NOT NULL,
+    role_id BIGINT NOT NULL,
+
+    PRIMARY KEY (user_id, role_id),
+
+    CONSTRAINT fk_user_roles_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_user_roles_role
+        FOREIGN KEY (role_id)
+        REFERENCES roles(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 4. BẢNG CATEGORIES
+-- Danh mục sự cố
+-- =========================================================
+
+CREATE TABLE categories (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description VARCHAR(255),
+
+    status ENUM('ACTIVE', 'INACTIVE')
+        NOT NULL DEFAULT 'ACTIVE',
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 5. BẢNG ROOMS
+-- Quản lý phòng
+-- =========================================================
+
+CREATE TABLE rooms (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    room_code VARCHAR(30) NOT NULL UNIQUE,
+    room_name VARCHAR(100) NOT NULL,
+
+    building VARCHAR(50),
+    floor INT,
+
+    description VARCHAR(255),
+
+    status ENUM('ACTIVE', 'INACTIVE')
+        NOT NULL DEFAULT 'ACTIVE'
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 6. BẢNG DEVICES
+-- Quản lý thiết bị
+-- =========================================================
+
+CREATE TABLE devices (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    device_code VARCHAR(50) NOT NULL UNIQUE,
+    device_name VARCHAR(100) NOT NULL,
+    device_type VARCHAR(100) NOT NULL,
+
+    room_id BIGINT,
+
+    description VARCHAR(255),
+
+    status ENUM(
+        'GOOD',
+        'BROKEN',
+        'MAINTENANCE',
+        'DISPOSED'
+    ) NOT NULL DEFAULT 'GOOD',
+
+    purchase_date DATE,
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_devices_room
+        FOREIGN KEY (room_id)
+        REFERENCES rooms(id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 7. BẢNG SUPPORT_REQUESTS
+-- Yêu cầu hỗ trợ
+-- =========================================================
+
+CREATE TABLE support_requests (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    request_code VARCHAR(30) NOT NULL UNIQUE,
+
+    title VARCHAR(200) NOT NULL,
+    description TEXT NOT NULL,
+
+    category_id BIGINT NOT NULL,
+    requester_id BIGINT NOT NULL,
+
+    room_id BIGINT,
+    device_id BIGINT,
+
+    priority ENUM(
+        'LOW',
+        'MEDIUM',
+        'HIGH',
+        'URGENT'
+    ) NOT NULL DEFAULT 'MEDIUM',
+
+    status ENUM(
+        'PENDING',
+        'RECEIVED',
+        'ASSIGNED',
+        'IN_PROGRESS',
+        'WAITING_INFO',
+        'COMPLETED',
+        'REJECTED',
+        'CANCELLED'
+    ) NOT NULL DEFAULT 'PENDING',
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    completed_at DATETIME,
+    cancelled_at DATETIME,
+
+    CONSTRAINT fk_request_category
+        FOREIGN KEY (category_id)
+        REFERENCES categories(id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_request_requester
+        FOREIGN KEY (requester_id)
+        REFERENCES users(id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_request_room
+        FOREIGN KEY (room_id)
+        REFERENCES rooms(id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_request_device
+        FOREIGN KEY (device_id)
+        REFERENCES devices(id)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 8. BẢNG REQUEST_ATTACHMENTS
+-- File/hình ảnh đính kèm
+-- =========================================================
+
+CREATE TABLE request_attachments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    request_id BIGINT NOT NULL,
+
+    file_name VARCHAR(255) NOT NULL,
+    file_path VARCHAR(500) NOT NULL,
+    file_type VARCHAR(100),
+    file_size BIGINT,
+
+    uploaded_by BIGINT NOT NULL,
+    uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_attachment_request
+        FOREIGN KEY (request_id)
+        REFERENCES support_requests(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_attachment_user
+        FOREIGN KEY (uploaded_by)
+        REFERENCES users(id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 9. BẢNG REQUEST_ASSIGNMENTS
+-- Phân công nhân viên xử lý
+-- =========================================================
+
+CREATE TABLE request_assignments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    request_id BIGINT NOT NULL,
+
+    technician_id BIGINT NOT NULL,
+    assigned_by BIGINT NOT NULL,
+
+    assigned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    accepted_at DATETIME,
+    completed_at DATETIME,
+
+    note TEXT,
+
+    CONSTRAINT fk_assignment_request
+        FOREIGN KEY (request_id)
+        REFERENCES support_requests(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_assignment_technician
+        FOREIGN KEY (technician_id)
+        REFERENCES users(id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_assignment_admin
+        FOREIGN KEY (assigned_by)
+        REFERENCES users(id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 10. BẢNG REQUEST_HISTORY
+-- Lịch sử xử lý
+-- =========================================================
+
+CREATE TABLE request_history (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    request_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+
+    action VARCHAR(100) NOT NULL,
+
+    old_status VARCHAR(50),
+    new_status VARCHAR(50),
+
+    note TEXT,
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_history_request
+        FOREIGN KEY (request_id)
+        REFERENCES support_requests(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_history_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 11. BẢNG NOTIFICATIONS
+-- Thông báo
+-- =========================================================
+
+CREATE TABLE notifications (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    user_id BIGINT NOT NULL,
+
+    title VARCHAR(200) NOT NULL,
+    content TEXT NOT NULL,
+
+    type VARCHAR(50),
+
+    is_read BOOLEAN NOT NULL DEFAULT FALSE,
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at DATETIME,
+
+    CONSTRAINT fk_notification_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 12. BẢNG FEEDBACKS
+-- Đánh giá và phản hồi
+-- =========================================================
+
+CREATE TABLE feedbacks (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    request_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+
+    rating TINYINT NOT NULL,
+    comment TEXT,
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_feedback_rating
+        CHECK (rating BETWEEN 1 AND 5),
+
+    CONSTRAINT uq_feedback_request_user
+        UNIQUE (request_id, user_id),
+
+    CONSTRAINT fk_feedback_request
+        FOREIGN KEY (request_id)
+        REFERENCES support_requests(id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT fk_feedback_user
+        FOREIGN KEY (user_id)
+        REFERENCES users(id)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- 13. BẢNG SLA_CONFIGS
+-- Thời hạn xử lý
+-- =========================================================
+
+CREATE TABLE sla_configs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+
+    priority ENUM(
+        'LOW',
+        'MEDIUM',
+        'HIGH',
+        'URGENT'
+    ) NOT NULL UNIQUE,
+
+    response_time INT NOT NULL,
+    resolution_time INT NOT NULL,
+    warning_time INT NOT NULL,
+
+    status ENUM('ACTIVE', 'INACTIVE')
+        NOT NULL DEFAULT 'ACTIVE',
+
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ON UPDATE CURRENT_TIMESTAMP
+
+) ENGINE=InnoDB;
+
+
+-- =========================================================
+-- INDEX
+-- =========================================================
+
+CREATE INDEX idx_request_status
+ON support_requests(status);
+
+CREATE INDEX idx_request_priority
+ON support_requests(priority);
+
+CREATE INDEX idx_request_category
+ON support_requests(category_id);
+
+CREATE INDEX idx_request_requester
+ON support_requests(requester_id);
+
+CREATE INDEX idx_request_created_at
+ON support_requests(created_at);
+
+CREATE INDEX idx_history_request
+ON request_history(request_id);
+
+CREATE INDEX idx_assignment_technician
+ON request_assignments(technician_id);
+
+CREATE INDEX idx_notification_user
+ON notifications(user_id);
+
+
+-- =========================================================
+-- DỮ LIỆU MẪU
+-- =========================================================
+
+
+-- ---------------------------------------------------------
+-- ROLES
+-- ---------------------------------------------------------
+
+INSERT INTO roles (name, description) VALUES
+('ROLE_STUDENT', 'Sinh viên'),
+('ROLE_TECHNICIAN', 'Nhân viên kỹ thuật'),
+('ROLE_ADMIN', 'Quản trị viên');
+
+
+-- ---------------------------------------------------------
+-- USERS
+-- Mật khẩu mẫu hiện để dạng text để dễ test.
+-- Khi làm Spring Security thực tế phải BCrypt.
+-- ---------------------------------------------------------
+
+INSERT INTO users
+(username, password, full_name, email, phone,
+ student_code, employee_code, status)
+VALUES
+
+('sv001', '123456', 'Nguyễn Văn An',
+ 'sv001@donga.edu.vn', '0901000001',
+ 'SV001', NULL, 'ACTIVE'),
+
+('sv002', '123456', 'Trần Thị Bình',
+ 'sv002@donga.edu.vn', '0901000002',
+ 'SV002', NULL, 'ACTIVE'),
+
+('sv003', '123456', 'Lê Văn Cường',
+ 'sv003@donga.edu.vn', '0901000003',
+ 'SV003', NULL, 'ACTIVE'),
+
+('kt001', '123456', 'Phạm Văn Dũng',
+ 'kt001@donga.edu.vn', '0902000001',
+ NULL, 'NV001', 'ACTIVE'),
+
+('kt002', '123456', 'Hoàng Văn Nam',
+ 'kt002@donga.edu.vn', '0902000002',
+ NULL, 'NV002', 'ACTIVE'),
+
+('admin', '123456', 'Quản trị viên',
+ 'admin@donga.edu.vn', '0903000001',
+ NULL, 'ADMIN001', 'ACTIVE');
+
+
+-- ---------------------------------------------------------
+-- USER ROLES
+-- ---------------------------------------------------------
+
+INSERT INTO user_roles (user_id, role_id) VALUES
+(1, 1),
+(2, 1),
+(3, 1),
+(4, 2),
+(5, 2),
+(6, 3);
+
+
+-- ---------------------------------------------------------
+-- CATEGORIES
+-- ---------------------------------------------------------
+
+INSERT INTO categories
+(name, description, status)
+VALUES
+
+('Mạng và Internet',
+ 'Các vấn đề liên quan đến mạng, Wi-Fi và Internet',
+ 'ACTIVE'),
+
+('Máy tính',
+ 'Sự cố liên quan đến máy tính và laptop',
+ 'ACTIVE'),
+
+('Máy chiếu',
+ 'Sự cố liên quan đến máy chiếu',
+ 'ACTIVE'),
+
+('Phần mềm',
+ 'Sự cố liên quan đến phần mềm và ứng dụng',
+ 'ACTIVE'),
+
+('Tài khoản',
+ 'Sự cố liên quan đến tài khoản người dùng',
+ 'ACTIVE'),
+
+('Cơ sở vật chất',
+ 'Sự cố liên quan đến cơ sở vật chất',
+ 'ACTIVE'),
+
+('Thiết bị khác',
+ 'Các thiết bị khác trong trường',
+ 'ACTIVE');
+
+
+-- ---------------------------------------------------------
+-- ROOMS
+-- ---------------------------------------------------------
+
+INSERT INTO rooms
+(room_code, room_name, building, floor, description, status)
+VALUES
+
+('A101', 'Phòng học A101', 'A', 1,
+ 'Phòng học lý thuyết', 'ACTIVE'),
+
+('A102', 'Phòng học A102', 'A', 1,
+ 'Phòng học lý thuyết', 'ACTIVE'),
+
+('B201', 'Phòng máy B201', 'B', 2,
+ 'Phòng thực hành máy tính', 'ACTIVE'),
+
+('B202', 'Phòng máy B202', 'B', 2,
+ 'Phòng thực hành máy tính', 'ACTIVE'),
+
+('C301', 'Phòng hội thảo C301', 'C', 3,
+ 'Phòng hội thảo', 'ACTIVE');
+
+
+-- ---------------------------------------------------------
+-- DEVICES
+-- ---------------------------------------------------------
+
+INSERT INTO devices
+(device_code, device_name, device_type, room_id,
+ description, status, purchase_date)
+VALUES
+
+('PJ001', 'Máy chiếu Epson A101',
+ 'Máy chiếu', 1,
+ 'Máy chiếu phòng A101', 'GOOD', '2024-01-15'),
+
+('PJ002', 'Máy chiếu Epson A102',
+ 'Máy chiếu', 2,
+ 'Máy chiếu phòng A102', 'GOOD', '2024-02-10'),
+
+('PC001', 'Máy tính Dell B201-01',
+ 'Máy tính', 3,
+ 'Máy tính thực hành', 'GOOD', '2024-03-12'),
+
+('PC002', 'Máy tính Dell B201-02',
+ 'Máy tính', 3,
+ 'Máy tính thực hành', 'BROKEN', '2024-03-12'),
+
+('AC001', 'Điều hòa Daikin A101',
+ 'Điều hòa', 1,
+ 'Điều hòa phòng A101', 'GOOD', '2023-06-20'),
+
+('MIC001', 'Micro không dây C301',
+ 'Thiết bị âm thanh', 5,
+ 'Micro phòng hội thảo', 'MAINTENANCE', '2023-08-10');
+
+
+-- ---------------------------------------------------------
+-- SUPPORT REQUESTS
+-- ---------------------------------------------------------
+
+INSERT INTO support_requests
+(request_code, title, description,
+ category_id, requester_id, room_id, device_id,
+ priority, status,
+ created_at)
+VALUES
+
+(
+ 'YC000001',
+ 'Máy chiếu phòng A101 không hoạt động',
+ 'Máy chiếu bật nhưng không hiển thị hình ảnh.',
+ 3, 1, 1, 1,
+ 'HIGH', 'IN_PROGRESS',
+ '2026-09-18 08:00:00'
+),
+
+(
+ 'YC000002',
+ 'Không kết nối được Wi-Fi',
+ 'Không thể kết nối Wi-Fi tại phòng B201.',
+ 1, 2, 3, NULL,
+ 'MEDIUM', 'ASSIGNED',
+ '2026-09-18 08:30:00'
+),
+
+(
+ 'YC000003',
+ 'Máy tính không khởi động',
+ 'Máy tính PC002 không thể khởi động.',
+ 2, 3, 3, 4,
+ 'URGENT', 'COMPLETED',
+ '2026-09-17 09:00:00'
+),
+
+(
+ 'YC000004',
+ 'Không đăng nhập được tài khoản',
+ 'Sinh viên không thể đăng nhập vào hệ thống học tập.',
+ 5, 1, NULL, NULL,
+ 'HIGH', 'PENDING',
+ '2026-09-18 10:00:00'
+),
+
+(
+ 'YC000005',
+ 'Điều hòa phòng A101 không mát',
+ 'Điều hòa hoạt động nhưng không làm mát.',
+ 6, 2, 1, 5,
+ 'MEDIUM', 'RECEIVED',
+ '2026-09-18 11:00:00'
+);
+
+
+-- ---------------------------------------------------------
+-- REQUEST ATTACHMENTS
+-- ---------------------------------------------------------
+
+INSERT INTO request_attachments
+(request_id, file_name, file_path,
+ file_type, file_size, uploaded_by)
+VALUES
+
+(1,
+ 'may_chieu_a101.jpg',
+ '/uploads/requests/YC000001/may_chieu_a101.jpg',
+ 'image/jpeg',
+ 245678,
+ 1),
+
+(3,
+ 'may_tinh_pc002.jpg',
+ '/uploads/requests/YC000003/may_tinh_pc002.jpg',
+ 'image/jpeg',
+ 198765,
+ 3);
+
+
+-- ---------------------------------------------------------
+-- REQUEST ASSIGNMENTS
+-- ---------------------------------------------------------
+
+INSERT INTO request_assignments
+(request_id, technician_id, assigned_by,
+ assigned_at, accepted_at, note)
+VALUES
+
+(1, 4, 6,
+ '2026-09-18 08:20:00',
+ '2026-09-18 08:30:00',
+ 'Kiểm tra máy chiếu và dây kết nối'),
+
+(2, 5, 6,
+ '2026-09-18 09:00:00',
+ NULL,
+ 'Kiểm tra hệ thống Wi-Fi phòng B201'),
+
+(3, 4, 6,
+ '2026-09-17 09:20:00',
+ '2026-09-17 09:30:00',
+ 'Kiểm tra nguồn và phần cứng máy tính');
+
+
+-- ---------------------------------------------------------
+-- REQUEST HISTORY
+-- ---------------------------------------------------------
+
+INSERT INTO request_history
+(request_id, user_id, action,
+ old_status, new_status, note,
+ created_at)
+VALUES
+
+(1, 1,
+ 'Tạo yêu cầu',
+ NULL, 'PENDING',
+ 'Sinh viên tạo yêu cầu hỗ trợ',
+ '2026-09-18 08:00:00'),
+
+(1, 6,
+ 'Tiếp nhận yêu cầu',
+ 'PENDING', 'RECEIVED',
+ 'Admin tiếp nhận yêu cầu',
+ '2026-09-18 08:15:00'),
+
+(1, 6,
+ 'Phân công xử lý',
+ 'RECEIVED', 'ASSIGNED',
+ 'Phân công cho kỹ thuật viên Phạm Văn Dũng',
+ '2026-09-18 08:20:00'),
+
+(1, 4,
+ 'Bắt đầu xử lý',
+ 'ASSIGNED', 'IN_PROGRESS',
+ 'Kỹ thuật viên bắt đầu kiểm tra',
+ '2026-09-18 08:30:00'),
+
+
+(2, 2,
+ 'Tạo yêu cầu',
+ NULL, 'PENDING',
+ 'Sinh viên tạo yêu cầu hỗ trợ',
+ '2026-09-18 08:30:00'),
+
+(2, 6,
+ 'Tiếp nhận yêu cầu',
+ 'PENDING', 'RECEIVED',
+ 'Admin tiếp nhận yêu cầu',
+ '2026-09-18 08:45:00'),
+
+(2, 6,
+ 'Phân công xử lý',
+ 'RECEIVED', 'ASSIGNED',
+ 'Phân công cho kỹ thuật viên Hoàng Văn Nam',
+ '2026-09-18 09:00:00'),
+
+
+(3, 3,
+ 'Tạo yêu cầu',
+ NULL, 'PENDING',
+ 'Sinh viên tạo yêu cầu hỗ trợ',
+ '2026-09-17 09:00:00'),
+
+(3, 6,
+ 'Tiếp nhận yêu cầu',
+ 'PENDING', 'RECEIVED',
+ 'Admin tiếp nhận',
+ '2026-09-17 09:10:00'),
+
+(3, 6,
+ 'Phân công xử lý',
+ 'RECEIVED', 'ASSIGNED',
+ 'Phân công kỹ thuật viên',
+ '2026-09-17 09:20:00'),
+
+(3, 4,
+ 'Bắt đầu xử lý',
+ 'ASSIGNED', 'IN_PROGRESS',
+ 'Kiểm tra máy tính',
+ '2026-09-17 09:30:00'),
+
+(3, 4,
+ 'Hoàn thành',
+ 'IN_PROGRESS', 'COMPLETED',
+ 'Thay thế linh kiện và kiểm tra lại',
+ '2026-09-17 11:00:00'),
+
+
+(4, 1,
+ 'Tạo yêu cầu',
+ NULL, 'PENDING',
+ 'Sinh viên tạo yêu cầu hỗ trợ',
+ '2026-09-18 10:00:00'),
+
+
+(5, 2,
+ 'Tạo yêu cầu',
+ NULL, 'PENDING',
+ 'Sinh viên tạo yêu cầu hỗ trợ',
+ '2026-09-18 11:00:00'),
+
+(5, 6,
+ 'Tiếp nhận yêu cầu',
+ 'PENDING', 'RECEIVED',
+ 'Admin tiếp nhận yêu cầu',
+ '2026-09-18 11:10:00');
+
+
+-- ---------------------------------------------------------
+-- NOTIFICATIONS
+-- ---------------------------------------------------------
+
+INSERT INTO notifications
+(user_id, title, content, type, is_read)
+VALUES
+
+(1,
+ 'Yêu cầu đã được tiếp nhận',
+ 'Yêu cầu YC000001 đã được tiếp nhận.',
+ 'REQUEST',
+ TRUE),
+
+(1,
+ 'Yêu cầu đang được xử lý',
+ 'Yêu cầu YC000001 đang được nhân viên kỹ thuật xử lý.',
+ 'REQUEST',
+ FALSE),
+
+(2,
+ 'Yêu cầu đã được phân công',
+ 'Yêu cầu YC000002 đã được phân công cho nhân viên kỹ thuật.',
+ 'REQUEST',
+ FALSE),
+
+(3,
+ 'Yêu cầu đã hoàn thành',
+ 'Yêu cầu YC000003 đã được xử lý hoàn thành.',
+ 'REQUEST',
+ FALSE),
+
+(4,
+ 'Yêu cầu mới được phân công',
+ 'Bạn được phân công xử lý yêu cầu YC000001.',
+ 'ASSIGNMENT',
+ FALSE),
+
+(5,
+ 'Yêu cầu mới được phân công',
+ 'Bạn được phân công xử lý yêu cầu YC000002.',
+ 'ASSIGNMENT',
+ FALSE);
+
+
+-- ---------------------------------------------------------
+-- FEEDBACKS
+-- ---------------------------------------------------------
+
+INSERT INTO feedbacks
+(request_id, user_id, rating, comment)
+VALUES
+
+(3, 3, 5,
+ 'Nhân viên xử lý nhanh và hỗ trợ tốt.');
+
+
+-- ---------------------------------------------------------
+-- SLA CONFIG
+-- response_time / resolution_time / warning_time
+-- đơn vị: GIỜ
+-- ---------------------------------------------------------
+
+INSERT INTO sla_configs
+(priority, response_time, resolution_time, warning_time, status)
+VALUES
+
+('LOW', 24, 72, 12, 'ACTIVE'),
+('MEDIUM', 12, 48, 8, 'ACTIVE'),
+('HIGH', 4, 24, 4, 'ACTIVE'),
+('URGENT', 1, 4, 1, 'ACTIVE');
+
+
+-- =========================================================
+-- KIỂM TRA DỮ LIỆU
+-- =========================================================
+
+SELECT * FROM roles;
+
+SELECT * FROM users;
+
+SELECT * FROM categories;
+
+SELECT * FROM rooms;
+
+SELECT * FROM devices;
+
+SELECT * FROM support_requests;
+
+SELECT * FROM request_assignments;
+
+SELECT * FROM request_history;
+
+SELECT * FROM notifications;
+
+SELECT * FROM feedbacks;
+
+SELECT * FROM sla_configs;

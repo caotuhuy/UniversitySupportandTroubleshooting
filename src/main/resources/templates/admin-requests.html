@@ -94,6 +94,34 @@
                 </div>
             </div>
 
+            <!-- Smart Request AI Dashboard Strip -->
+            <div class="smart-kpi-strip" id="smartKpiStrip">
+                <div class="smart-kpi-box">
+                    <div class="smart-kpi-num" id="smartTotalAnalyzed">0</div>
+                    <div class="smart-kpi-txt">Đã phân tích AI</div>
+                </div>
+                <div class="smart-kpi-box success">
+                    <div class="smart-kpi-num" id="smartAiAuto">0</div>
+                    <div class="smart-kpi-txt">AI phân công thành công</div>
+                </div>
+                <div class="smart-kpi-box warning">
+                    <div class="smart-kpi-num" id="smartManualFallback">0</div>
+                    <div class="smart-kpi-txt">Chuyển phân công thủ công</div>
+                </div>
+                <div class="smart-kpi-box">
+                    <div class="smart-kpi-num" id="smartAutoRate">0%</div>
+                    <div class="smart-kpi-txt">Tỷ lệ tự động</div>
+                </div>
+                <div class="smart-kpi-box warning">
+                    <div class="smart-kpi-num" id="smartPendingAssign">0</div>
+                    <div class="smart-kpi-txt">Đang chờ phân công</div>
+                </div>
+                <div class="smart-kpi-box danger">
+                    <div class="smart-kpi-num" id="smartAiFailed">0</div>
+                    <div class="smart-kpi-txt">AI gặp lỗi / fallback</div>
+                </div>
+            </div>
+
             <!-- Alert banner -->
             <div id="adminAlert" class="alert" role="alert" hidden style="margin-bottom:var(--space-4)"></div>
 
@@ -119,6 +147,19 @@
                         </select>
                         <select id="adminCategoryFilter" class="filter-select">
                             <option value="">Tất cả danh mục</option>
+                        </select>
+                        <select id="adminSourceFilter" class="filter-select">
+                            <option value="">Tất cả nguồn phân công</option>
+                            <option value="AI_AUTO">AI đã phân công</option>
+                            <option value="ADMIN_MANUAL">Admin đã phân công</option>
+                            <option value="PENDING_MANUAL">Đang chờ phân công</option>
+                            <option value="AI_FAILED">AI thất bại</option>
+                        </select>
+                        <select id="adminTimeFilter" class="filter-select">
+                            <option value="">Tất cả thời gian</option>
+                            <option value="TODAY">Hôm nay</option>
+                            <option value="7D">7 ngày qua</option>
+                            <option value="30D">30 ngày qua</option>
                         </select>
                     </div>
                     <div class="table-toolbar-right">
@@ -170,6 +211,7 @@
                                 <th style="width:130px">Người gửi</th>
                                 <th style="width:130px">Vị trí</th>
                                 <th style="width:110px">Mức độ</th>
+                                <th style="width:125px">Nguồn</th>
                                 <th style="width:130px">Trạng thái</th>
                                 <th style="width:110px">SLA</th>
                                 <th style="width:110px">Thời gian gửi</th>

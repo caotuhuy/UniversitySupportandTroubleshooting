@@ -56,13 +56,22 @@ public class RequestAttachmentApiController {
             return;
         }
 
-        boolean isAssignedTech = requestAssignmentRepository.findByRequestId(requestId).stream()
-                .anyMatch(a -> a.getTechnician() != null && a.getTechnician().getId().equals(currentUser.getId()));
+        boolean isAssignedTech = requestAssignmentRepository.findTopByRequestIdOrderByIdDesc(requestId)
+                .map(a -> a.getTechnician() != null && a.getTechnician().getId().equals(currentUser.getId()))
+                .orElse(false);
         if (isAssignedTech) {
             return;
         }
 
         throw new AccessDeniedException("Bạn không có quyền truy cập tệp đính kèm của yêu cầu này.");
+    }
+
+    private RequestAttachment getVerifiedAttachment(Long requestId, Long attachmentId) {
+        RequestAttachment attachment = attachmentService.getAttachmentEntity(attachmentId);
+        if (attachment.getRequest() == null || !attachment.getRequest().getId().equals(requestId)) {
+            throw new ResourceNotFoundException("Tệp đính kèm không thuộc yêu cầu hỗ trợ này", "id", attachmentId);
+        }
+        return attachment;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -94,7 +103,7 @@ public class RequestAttachmentApiController {
         User currentUser = SecurityUtils.getCurrentUserOrThrow(userRepository);
         checkRequestAccess(requestId, currentUser);
 
-        RequestAttachment attachment = attachmentService.getAttachmentEntity(attachmentId);
+        RequestAttachment attachment = getVerifiedAttachment(requestId, attachmentId);
         Resource resource = attachmentService.loadAttachmentAsResource(attachmentId);
 
         String encodedFileName = URLEncoder.encode(attachment.getFileName(), StandardCharsets.UTF_8).replaceAll("\\+", "%20");
@@ -115,6 +124,7 @@ public class RequestAttachmentApiController {
             @PathVariable Long attachmentId) {
         User currentUser = SecurityUtils.getCurrentUserOrThrow(userRepository);
         checkRequestAccess(requestId, currentUser);
+        getVerifiedAttachment(requestId, attachmentId);
 
         attachmentService.deleteAttachment(attachmentId, currentUser.getId());
         return ResponseEntity.ok(ApiResponse.success("Xóa tệp đính kèm thành công.", null));

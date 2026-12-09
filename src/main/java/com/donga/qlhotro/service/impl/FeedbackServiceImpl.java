@@ -15,9 +15,12 @@ import com.donga.qlhotro.entity.User;
 import com.donga.qlhotro.enums.RequestStatus;
 import com.donga.qlhotro.exception.ResourceNotFoundException;
 import com.donga.qlhotro.repository.FeedbackRepository;
+import com.donga.qlhotro.repository.RequestAssignmentRepository;
 import com.donga.qlhotro.repository.SupportRequestRepository;
 import com.donga.qlhotro.repository.UserRepository;
+import com.donga.qlhotro.security.SecurityUtils;
 import com.donga.qlhotro.service.FeedbackService;
+import org.springframework.security.access.AccessDeniedException;
 
 @Service
 public class FeedbackServiceImpl implements FeedbackService {
@@ -25,13 +28,16 @@ public class FeedbackServiceImpl implements FeedbackService {
     private final FeedbackRepository feedbackRepository;
     private final SupportRequestRepository supportRequestRepository;
     private final UserRepository userRepository;
+    private final RequestAssignmentRepository requestAssignmentRepository;
 
     public FeedbackServiceImpl(FeedbackRepository feedbackRepository,
                                SupportRequestRepository supportRequestRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               RequestAssignmentRepository requestAssignmentRepository) {
         this.feedbackRepository = feedbackRepository;
         this.supportRequestRepository = supportRequestRepository;
         this.userRepository = userRepository;
+        this.requestAssignmentRepository = requestAssignmentRepository;
     }
 
     @Override
@@ -76,6 +82,22 @@ public class FeedbackServiceImpl implements FeedbackService {
     @Override
     @Transactional(readOnly = true)
     public FeedbackResponseDTO getFeedbackByRequest(Long requestId) {
+        SupportRequest request = supportRequestRepository.findById(requestId)
+                .orElseThrow(() -> new ResourceNotFoundException("Yêu cầu hỗ trợ", "id", requestId));
+
+        SecurityUtils.getCurrentUser(userRepository).ifPresent(currentUser -> {
+            if (!SecurityUtils.isAdmin()) {
+                boolean isRequester = request.getRequester() != null && request.getRequester().getId().equals(currentUser.getId());
+                boolean isCurrentTech = SecurityUtils.isTechnician() && requestAssignmentRepository
+                        .findTopByRequestIdOrderByIdDesc(requestId)
+                        .map(a -> a.getTechnician() != null && a.getTechnician().getId().equals(currentUser.getId()))
+                        .orElse(false);
+                if (!isRequester && !isCurrentTech) {
+                    throw new AccessDeniedException("Bạn không có quyền xem đánh giá của yêu cầu này.");
+                }
+            }
+        });
+
         Feedback feedback = feedbackRepository.findByRequestId(requestId)
                 .orElseThrow(() -> new ResourceNotFoundException("Đánh giá phản hồi", "requestId", requestId));
         return mapToDTO(feedback);
@@ -84,6 +106,11 @@ public class FeedbackServiceImpl implements FeedbackService {
     @Override
     @Transactional(readOnly = true)
     public List<FeedbackResponseDTO> getFeedbackByUser(Long userId) {
+        SecurityUtils.getCurrentUser(userRepository).ifPresent(currentUser -> {
+            if (!SecurityUtils.isAdmin() && !currentUser.getId().equals(userId)) {
+                throw new AccessDeniedException("Bạn không có quyền xem đánh giá của người dùng khác.");
+            }
+        });
         return feedbackRepository.findByUserId(userId).stream()
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
@@ -102,6 +129,12 @@ public class FeedbackServiceImpl implements FeedbackService {
     public FeedbackResponseDTO updateFeedback(Long id, FeedbackCreateDTO requestDTO) {
         Feedback feedback = feedbackRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Đánh giá phản hồi", "id", id));
+
+        SecurityUtils.getCurrentUser(userRepository).ifPresent(currentUser -> {
+            if (!SecurityUtils.isAdmin() && (feedback.getUser() == null || !feedback.getUser().getId().equals(currentUser.getId()))) {
+                throw new AccessDeniedException("Bạn không có quyền chỉnh sửa đánh giá này.");
+            }
+        });
 
         if (requestDTO.getRating() != null) {
             if (requestDTO.getRating() < 1 || requestDTO.getRating() > 5) {

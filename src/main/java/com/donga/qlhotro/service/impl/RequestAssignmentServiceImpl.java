@@ -70,8 +70,15 @@ public class RequestAssignmentServiceImpl implements RequestAssignmentService {
     @Transactional(readOnly = true)
     public List<RequestAssignmentDTO> getAssignmentsByTechnician(Long technicianId) {
         return requestAssignmentRepository.findByTechnicianId(technicianId).stream()
+                .filter(a -> a.getRequest() != null && isLatestAssignmentForRequest(a))
                 .map(this::mapToDTO)
                 .collect(Collectors.toList());
+    }
+
+    private boolean isLatestAssignmentForRequest(RequestAssignment assignment) {
+        return requestAssignmentRepository.findTopByRequestIdOrderByIdDesc(assignment.getRequest().getId())
+                .map(latest -> latest.getId().equals(assignment.getId()))
+                .orElse(false);
     }
 
     @Override

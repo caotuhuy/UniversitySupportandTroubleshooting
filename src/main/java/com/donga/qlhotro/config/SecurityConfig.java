@@ -14,6 +14,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 @Configuration
@@ -47,8 +49,15 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
+        // Eagerly resolve CSRF token so XSRF-TOKEN cookie is sent on GET responses
+        csrfRequestHandler.setCsrfRequestAttributeName(null);
+
         http
-            .csrf(csrf -> csrf.disable())
+            .csrf(csrf -> csrf
+                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrfTokenRequestHandler(csrfRequestHandler)
+            )
             .authenticationProvider(authenticationProvider())
             .authorizeHttpRequests(auth -> auth
                 // Tài nguyên tĩnh và đăng nhập
@@ -76,6 +85,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/feedbacks/**").authenticated()
                 .requestMatchers("/api/dashboard/**").authenticated()
                 .requestMatchers("/api/history/**").authenticated()
+                .requestMatchers("/api/smart-requests/dashboard", "/api/smart-requests/technicians/**", "/api/smart-requests/*/manual-assign").hasRole("ADMIN")
+                .requestMatchers("/api/smart-requests/sources").hasAnyRole("ADMIN", "TECHNICIAN")
+                .requestMatchers("/api/smart-requests/**").authenticated()
 
                 .anyRequest().authenticated()
             )

@@ -393,11 +393,81 @@ document.addEventListener('DOMContentLoaded', () => {
             if (window.showToast) {
                 window.showToast('success', 'Thành công', `Yêu cầu ${reqCode} đã được tạo thành công!`);
             }
-            showFeedback(`Tạo yêu cầu hỗ trợ thành công (${reqCode}). Đang chuyển hướng...`, 'success');
 
-            setTimeout(() => {
-                window.location.href = `/requests/${createdReq.id}`;
-            }, 1000);
+            // Show SMART REQUEST AI Analysis Panel
+            const smartPanel = document.getElementById('smartRequestPanel');
+            const smartPanelCode = document.getElementById('smartPanelCode');
+            const stepAnalyze = document.getElementById('smartStepAnalyze');
+            const stepMatch = document.getElementById('smartStepMatch');
+            const stepResult = document.getElementById('smartStepResult');
+            const stepAnalyzeText = document.getElementById('smartStepAnalyzeText');
+            const stepMatchText = document.getElementById('smartStepMatchText');
+            const stepResultText = document.getElementById('smartStepResultText');
+            const smartResultBox = document.getElementById('smartResultBox');
+            const smartResultHeadline = document.getElementById('smartResultHeadline');
+            const smartResultBadge = document.getElementById('smartResultBadge');
+            const smartResultDesc = document.getElementById('smartResultDesc');
+            const smartDetailLink = document.getElementById('smartDetailLink');
+
+            if (smartPanel) {
+                form.hidden = true;
+                smartPanel.hidden = false;
+                if (smartPanelCode) smartPanelCode.textContent = reqCode;
+                if (smartDetailLink) smartDetailLink.href = `/requests/${createdReq.id}`;
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+
+                try {
+                    const aiRes = await fetch(`/api/smart-requests/${createdReq.id}/process`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+                    });
+                    const aiPayload = await aiRes.json();
+                    const aiData = aiPayload?.data || {};
+
+                    stepAnalyze.className = 'smart-step-item done';
+                    document.getElementById('smartStepAnalyzeIcon').outerHTML = '<span>✓</span>';
+                    stepAnalyzeText.textContent = '1. Đã phân tích yêu cầu';
+
+                    stepMatch.className = 'smart-step-item done';
+                    document.getElementById('smartStepMatchIcon').textContent = '✓';
+                    stepMatchText.textContent = '2. Đã đánh giá kỹ thuật viên';
+
+                    if (aiData.assignmentSource === 'AI_AUTO') {
+                        stepResult.className = 'smart-step-item done';
+                        document.getElementById('smartStepResultIcon').textContent = '✓';
+                        stepResultText.textContent = '3. Đã tự động phân công';
+                        smartResultHeadline.textContent = 'Đã tự động phân công kỹ thuật viên';
+                        smartResultBadge.className = 'source-badge ai-auto';
+                        smartResultBadge.textContent = 'AI Tự động phân công';
+                        smartResultDesc.textContent = aiData.recommendedTechnicianName
+                            ? `Yêu cầu ${reqCode} đã được phân tích và tự động giao cho kỹ thuật viên ${aiData.recommendedTechnicianName}.`
+                            : `Yêu cầu ${reqCode} đã được tự động phân công kỹ thuật viên xử lý.`;
+                    } else {
+                        stepResult.className = 'smart-step-item warn';
+                        document.getElementById('smartStepResultIcon').textContent = '⏳';
+                        stepResultText.textContent = '3. Đang chờ Admin phân công';
+                        smartResultHeadline.textContent = 'Yêu cầu đang chờ Quản trị viên phân công';
+                        smartResultBadge.className = 'source-badge pending-manual';
+                        smartResultBadge.textContent = 'Đang chờ Admin phân công';
+                        smartResultDesc.textContent = `Yêu cầu ${reqCode} đã được lưu thành công và chuyển sang hàng đợi Quản trị viên để điều phối kỹ thuật viên phù hợp.`;
+                    }
+                    smartResultBox.hidden = false;
+                } catch (aiErr) {
+                    stepAnalyze.className = 'smart-step-item warn';
+                    stepResult.className = 'smart-step-item warn';
+                    stepResultText.textContent = '3. Đang chờ Admin phân công';
+                    smartResultHeadline.textContent = 'Yêu cầu đã được ghi nhận thành công';
+                    smartResultBadge.className = 'source-badge pending-manual';
+                    smartResultBadge.textContent = 'Đang chờ Admin phân công';
+                    smartResultDesc.textContent = `Yêu cầu ${reqCode} đã được lưu an toàn và chuyển tới Quản trị viên để tiếp nhận, phân công.`;
+                    smartResultBox.hidden = false;
+                }
+            } else {
+                showFeedback(`Tạo yêu cầu hỗ trợ thành công (${reqCode}). Đang chuyển hướng...`, 'success');
+                setTimeout(() => {
+                    window.location.href = `/requests/${createdReq.id}`;
+                }, 1000);
+            }
 
         } catch (error) {
             showFeedback(error.message || 'Không thể gửi yêu cầu hỗ trợ. Vui lòng thử lại sau.', 'error');

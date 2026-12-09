@@ -135,7 +135,7 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error('Failed to get current user', e);
         }
     };
-    fetchCurrentUser();
+    const currentUserReady = fetchCurrentUser();
 
     const showLoadingState = () => {
         detailLoading.hidden = false;
@@ -619,10 +619,17 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (item.note && item.note.trim()) {
-                const noteBox = document.createElement('div');
-                noteBox.className = 'timeline-note';
-                noteBox.textContent = item.note.trim();
-                card.appendChild(noteBox);
+                let cleanNote = item.note.trim();
+                const markerIdx = cleanNote.indexOf('[SMART_AI_DATA]');
+                if (markerIdx !== -1) {
+                    cleanNote = cleanNote.substring(0, markerIdx).trim();
+                }
+                if (cleanNote) {
+                    const noteBox = document.createElement('div');
+                    noteBox.className = 'timeline-note';
+                    noteBox.textContent = cleanNote;
+                    card.appendChild(noteBox);
+                }
             }
 
             timelineItem.appendChild(card);
@@ -810,6 +817,7 @@ document.addEventListener('DOMContentLoaded', () => {
             renderRequestDetail(payload.data);
             showSuccessState();
 
+            loadSmartAnalysis(requestId, payload.data);
             loadHistory(requestId);
             loadAttachments(requestId);
         } catch (err) {
@@ -817,6 +825,161 @@ document.addEventListener('DOMContentLoaded', () => {
             showErrorState();
         }
     };
+
+    // Smart Request AI Analysis Loader & Manual Fallback Handler
+    const loadSmartAnalysis = async (id, reqObj) => {
+        await currentUserReady;
+        const section = document.getElementById('aiAnalysisSection');
+        if (!section) return;
+
+        try {
+            const res = await fetch(`/api/smart-requests/${encodeURIComponent(id)}/analysis`, {
+                headers: { Accept: 'application/json' }
+            });
+            if (!res.ok) return;
+            const payload = await res.json();
+            if (!payload.success || !payload.data) return;
+
+            const ai = payload.data;
+            section.hidden = false;
+
+            const isAdmin = currentUserRoles.includes('ROLE_ADMIN');
+            const isTech = currentUserRoles.includes('ROLE_TECHNICIAN');
+
+            const sourceBadge = document.getElementById('aiSourceBadge');
+            const srcMap = {
+                AI_AUTO: { cls: 'ai-auto', text: 'AI đã tự động phân công' },
+                ADMIN_MANUAL: { cls: 'admin-manual', text: 'Admin đã phân công thủ công' },
+                PENDING_MANUAL: { cls: 'pending-manual', text: 'Đang chờ Admin phân công' },
+                AI_FAILED: { cls: 'ai-failed', text: 'AI không thể phân công' }
+            };
+            const srcMeta = srcMap[ai.assignmentSource] || srcMap.PENDING_MANUAL;
+            if (sourceBadge) {
+                sourceBadge.className = `source-badge ${srcMeta.cls}`;
+                sourceBadge.textContent = srcMeta.text;
+            }
+
+            const setText = (elId, val) => {
+                const el = document.getElementById(elId);
+                if (el) el.textContent = safeText(val);
+            };
+
+            setText('aiSummary', ai.summary || 'Chưa có tóm tắt từ AI.');
+            setText('aiSuggestedCategory', ai.suggestedCategoryName || reqObj?.category?.name);
+            setText('aiSuggestedPriority', ai.suggestedPriority ? (priorityLabels[ai.suggestedPriority] || ai.suggestedPriority) : '—');
+            setText('aiRequiredSpecialty', ai.requiredSpecialty || '—');
+            setText('aiRecommendedTech', ai.recommendedTechnicianName || 'Chưa có');
+            setText('aiMatchScore', ai.matchScore != null ? `${ai.matchScore}/100` : '—');
+            setText('aiConfidence', ai.confidence != null ? `${Math.round(ai.confidence * 100)}%` : '—');
+            setText('aiAnalysisStatus', ai.analysisStatus || '—');
+
+            const scoreRow = document.getElementById('aiMatchScoreRow');
+            const confRow = document.getElementById('aiConfidenceRow');
+            if (!isAdmin && !isTech) {
+                if (scoreRow) scoreRow.hidden = true;
+                if (confRow) confRow.hidden = true;
+            }
+
+            const guidanceBox = document.getElementById('aiTechGuidanceBox');
+            if (guidanceBox && (isAdmin || isTech) && (ai.probableCause || ai.initialGuidance)) {
+                guidanceBox.hidden = false;
+                setText('aiProbableCause', ai.probableCause);
+                setText('aiInitialGuidance', ai.initialGuidance);
+            }
+
+            const fallbackAlert = document.getElementById('aiFallbackAlert');
+            const fallbackReason = document.getElementById('aiFallbackReason');
+            const btnOpenManual = document.getElementById('btnOpenManualAssign');
+            const canManualAssign = isAdmin && (reqObj?.status === 'PENDING' || reqObj?.status === 'RECEIVED');
+
+            if (fallbackAlert && isAdmin && ai.assignmentSource !== 'AI_AUTO' && ai.assignmentSource !== 'ADMIN_MANUAL') {
+                const isFailureOrPending = ai.assignmentSource === 'AI_FAILED' ||
+                    ['LOW_CONFIDENCE', 'NO_TECHNICIAN', 'NOT_CONFIGURED', 'TIMEOUT', 'CONNECTION_ERROR', 'HTTP_ERROR', 'INVALID_RESPONSE', 'FAILED'].includes(ai.analysisStatus);
+                if (isFailureOrPending) {
+                    fallbackAlert.hidden = false;
+                    if (fallbackReason) fallbackReason.textContent = ai.fallbackReason || '';
+                    if (btnOpenManual) btnOpenManual.hidden = !canManualAssign;
+                }
+            }
+        } catch (err) {
+            console.warn('Could not load smart analysis:', err);
+        }
+    };
+
+    // Manual assign modal wiring on detail page
+    const detailManualModal = document.getElementById('detailManualAssignModal');
+    const detailManualTechSelect = document.getElementById('detailManualTechSelect');
+    const detailManualNote = document.getElementById('detailManualAssignNote');
+    const btnOpenManualAssign = document.getElementById('btnOpenManualAssign');
+    const btnConfirmManualAssign = document.getElementById('btnConfirmManualAssign');
+
+    ['btnManualAssignClose', 'btnManualAssignCloseFooter'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', () => { if (detailManualModal) detailManualModal.hidden = true; });
+    });
+
+    if (btnOpenManualAssign) {
+        btnOpenManualAssign.addEventListener('click', async () => {
+            if (!detailManualModal || !detailManualTechSelect) return;
+            detailManualTechSelect.innerHTML = '<option value="">-- Đang tải kỹ thuật viên... --</option>';
+            detailManualModal.hidden = false;
+            try {
+                const res = await fetch(`/api/smart-requests/technicians/scores?requestId=${encodeURIComponent(requestId)}`, {
+                    headers: { Accept: 'application/json' }
+                });
+                const payload = await res.json();
+                detailManualTechSelect.innerHTML = '<option value="">-- Chọn kỹ thuật viên --</option>';
+                if (res.ok && payload.success && Array.isArray(payload.data)) {
+                    payload.data.forEach(t => {
+                        const opt = document.createElement('option');
+                        opt.value = t.technicianId;
+                        opt.textContent = t.eligible
+                            ? `${t.fullName} (${t.username}) — Điểm: ${t.totalScore} | Đang xử lý: ${t.activeWorkload}/${t.maxWorkload}`
+                            : `${t.fullName} (${t.username}) — Không khả dụng (${t.ineligibleReason})`;
+                        if (!t.eligible) opt.disabled = true;
+                        detailManualTechSelect.appendChild(opt);
+                    });
+                }
+            } catch (e) {
+                detailManualTechSelect.innerHTML = '<option value="">Không tải được danh sách kỹ thuật viên</option>';
+            }
+        });
+    }
+
+    if (btnConfirmManualAssign) {
+        btnConfirmManualAssign.addEventListener('click', async () => {
+            const techId = detailManualTechSelect?.value;
+            if (!techId) {
+                if (window.showToast) window.showToast('warning', 'Thiếu thông tin', 'Vui lòng chọn kỹ thuật viên.');
+                return;
+            }
+            btnConfirmManualAssign.disabled = true;
+            try {
+                const reqRes = await fetch(`/api/requests/${encodeURIComponent(requestId)}`);
+                const reqJson = await reqRes.json();
+                if (reqJson?.data?.status === 'PENDING') {
+                    await fetch(`/api/requests/${encodeURIComponent(requestId)}/receive`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+                    });
+                }
+                const assignRes = await fetch(`/api/requests/${encodeURIComponent(requestId)}/assign`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify({ technicianId: Number(techId), note: detailManualNote?.value?.trim() || '' })
+                });
+                const assignJson = await assignRes.json();
+                if (!assignRes.ok || !assignJson.success) throw new Error(assignJson.message || 'Phân công thất bại.');
+                detailManualModal.hidden = true;
+                if (window.showToast) window.showToast('success', 'Thành công', 'Đã phân công thủ công kỹ thuật viên!');
+                loadRequestDetail();
+            } catch (err) {
+                if (window.showToast) window.showToast('error', 'Lỗi', err.message);
+            } finally {
+                btnConfirmManualAssign.disabled = false;
+            }
+        });
+    }
 
     if (retryButton) retryButton.addEventListener('click', loadRequestDetail);
 

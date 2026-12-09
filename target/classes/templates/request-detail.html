@@ -154,6 +154,54 @@
                             </div>
                         </div>
 
+                        <!-- AI ANALYSIS RESULT Card -->
+                        <div class="card" id="aiAnalysisSection" hidden>
+                            <div class="card-header">
+                                <div>
+                                    <div class="section-eyebrow" style="margin-bottom:4px">SMART REQUEST</div>
+                                    <h2 class="card-title">AI ANALYSIS RESULT</h2>
+                                </div>
+                                <span id="aiSourceBadge" class="source-badge pending-manual">—</span>
+                            </div>
+                            <div class="card-body">
+                                <div id="aiFallbackAlert" class="alert alert-warning" hidden style="margin-bottom:var(--space-4)">
+                                    <div class="alert-content" style="width:100%">
+                                        <div class="alert-title">AI không thể thực hiện phân tích hoặc phân công. Vui lòng sử dụng chức năng phân công thủ công.</div>
+                                        <p id="aiFallbackReason" style="margin:4px 0 10px 0;font-size:var(--text-sm)"></p>
+                                        <button type="button" class="btn btn-primary btn-sm" id="btnOpenManualAssign" hidden>
+                                            PHÂN CÔNG THỦ CÔNG
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="aiSummaryBlock" class="form-group" style="margin-bottom:var(--space-4)">
+                                    <div class="meta-key">Tóm tắt sự cố (AI)</div>
+                                    <div id="aiSummary" style="font-size:var(--text-sm);color:var(--text-primary);background:var(--bg-subtle);padding:10px 12px;border-radius:8px;border:1px solid var(--border-color)">—</div>
+                                </div>
+
+                                <div class="ai-meta-grid">
+                                    <div class="meta-item"><div class="meta-key">Danh mục AI đề xuất</div><div class="meta-val" id="aiSuggestedCategory">—</div></div>
+                                    <div class="meta-item"><div class="meta-key">Mức độ ưu tiên</div><div class="meta-val" id="aiSuggestedPriority">—</div></div>
+                                    <div class="meta-item"><div class="meta-key">Chuyên môn cần thiết</div><div class="meta-val" id="aiRequiredSpecialty">—</div></div>
+                                    <div class="meta-item"><div class="meta-key">Kỹ thuật viên đề xuất</div><div class="meta-val" id="aiRecommendedTech">—</div></div>
+                                    <div class="meta-item" id="aiMatchScoreRow"><div class="meta-key">Điểm phù hợp</div><div class="meta-val" id="aiMatchScore">—</div></div>
+                                    <div class="meta-item" id="aiConfidenceRow"><div class="meta-key">Độ tin cậy</div><div class="meta-val" id="aiConfidence">—</div></div>
+                                    <div class="meta-item"><div class="meta-key">Trạng thái phân tích</div><div class="meta-val" id="aiAnalysisStatus">—</div></div>
+                                </div>
+
+                                <div id="aiTechGuidanceBox" hidden style="margin-top:var(--space-4);padding-top:var(--space-4);border-top:1px solid var(--border-color);display:flex;flex-direction:column;gap:10px">
+                                    <div class="meta-item">
+                                        <div class="meta-key">Nguyên nhân có khả năng xảy ra</div>
+                                        <div class="meta-val" id="aiProbableCause" style="font-weight:400">—</div>
+                                    </div>
+                                    <div class="meta-item">
+                                        <div class="meta-key">Hướng xử lý ban đầu đề xuất</div>
+                                        <div class="meta-val" id="aiInitialGuidance" style="font-weight:400">—</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Attachments Card -->
                         <div class="card" id="attachmentsSection">
                             <div class="card-header">
@@ -333,6 +381,32 @@
         <div class="modal-footer">
             <button type="button" class="btn btn-secondary" id="btnResumeModalCloseFooter">Hủy</button>
             <button type="button" class="btn btn-primary" id="btnConfirmResume">Gửi &amp; Tiếp tục xử lý</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Phân công thủ công (Admin) -->
+<div class="modal-backdrop" id="detailManualAssignModal" hidden>
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3 class="modal-title">Phân công thủ công kỹ thuật viên</h3>
+            <button class="modal-close" id="btnManualAssignClose">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label" for="detailManualTechSelect">Chọn kỹ thuật viên <span class="required">*</span></label>
+                <select id="detailManualTechSelect" class="form-control" required>
+                    <option value="">-- Đang tải danh sách kỹ thuật viên --</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-top:var(--space-4)">
+                <label class="form-label" for="detailManualAssignNote">Ghi chú phân công</label>
+                <textarea id="detailManualAssignNote" class="form-control" rows="3" placeholder="Nhập ghi chú hướng dẫn cho kỹ thuật viên..."></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="btnManualAssignCloseFooter">Hủy</button>
+            <button type="button" class="btn btn-primary" id="btnConfirmManualAssign">Xác nhận phân công</button>
         </div>
     </div>
 </div>
